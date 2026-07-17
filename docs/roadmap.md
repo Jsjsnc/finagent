@@ -1,0 +1,66 @@
+# FinAgent 开发路线图
+
+## Phase 0：工程骨架与开发环境
+
+- Java、Python、Vue 最小服务
+- Docker Compose 基础设施
+- 健康检查和基础测试
+- README、架构决策和开发记录
+
+退出条件：三个工程能独立构建；Docker 可用时整套服务能够启动。
+
+## Phase 1：Spring Boot 业务 MVP
+
+- Flyway 数据库迁移
+- 用户、JWT 和 RBAC
+- 文件上传和不可变版本
+- 审核任务、状态历史和操作日志
+- 统一异常响应和接口测试
+
+退出条件：用户能够登录、上传文件、创建任务并查看状态历史。
+
+## Phase 2：Python Agent MVP
+
+- AgentState 和 LangGraph 状态图
+- `parse_excel`、`validate_schema`、`clean_data`
+- `detect_anomaly` 初版规则
+- 工具注册、参数校验和节点级测试
+
+退出条件：命令行或 API 可以对合成 Excel 完成基础审核流程。
+
+## Phase 3：跨服务异步协作
+
+- RabbitMQ 请求及结果事件
+- Outbox、消费幂等、超时和有限重试
+- Java 历史查询内部 API
+- Agent 状态快照和失败现场
+
+退出条件：Java 创建任务后可异步驱动 Python Agent 并持久化全过程。
+
+## Phase 4：制度检索、解释和人工审核
+
+- `query_history`、`retrieve_policy`
+- `generate_explanation`、`generate_report`
+- 高风险人工审核和中断恢复
+- 报告版本及证据引用
+
+退出条件：高风险任务必须人工确认，批准后能够从中断点继续。
+
+## Phase 5：前端和端到端体验
+
+- 登录、上传、任务列表和详情
+- Agent 执行轨迹和异常证据
+- 人工审核界面
+- 报告预览和下载
+
+退出条件：核心演示流程无需手工调用 API。
+
+## Phase 6：专项评测与公开发布
+
+- 固定随机种子的合成数据生成器
+- 正常、缺字段、异常、超时、失败和人工审核测试集
+- 成功率、工具准确率、异常识别率、恢复率、耗时和成本统计
+- Docker 部署验证、演示截图、视频和最终评测报告
+
+退出条件：所有公开指标均可由仓库命令重新生成，并保存原始结果。
+

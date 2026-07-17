@@ -1,0 +1,38 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Java
+java-service/target/
+*.class
+*.jar
+!java-service/.mvn/wrapper/maven-wrapper.jar
+*.log
+.idea/
+*.iml
+
+# Python
+agent-service/.venv/
+agent-service/.pytest_cache/
+agent-service/.ruff_cache/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.coverage
+htmlcov/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Editors and operating systems
+.vscode/settings.json
+.DS_Store
+Thumbs.db
+
+# Runtime data
+storage/
+reports/
+tmp/
