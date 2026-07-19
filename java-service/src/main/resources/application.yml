@@ -23,6 +23,27 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /
+
+finagent:
+  security:
+    jwt-secret: ${JWT_SECRET:development_only_replace_this_secret}
+    issuer: finagent-java-service
+    access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:60}
+  bootstrap:
+    enabled: ${FINAGENT_BOOTSTRAP_ENABLED:false}
+    username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    display-name: ${BOOTSTRAP_ADMIN_DISPLAY_NAME:系统管理员}
+  storage:
+    root: ${FILE_STORAGE_ROOT:./storage/files}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
 
 management:
   endpoints:
