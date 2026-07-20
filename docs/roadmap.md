@@ -19,7 +19,7 @@
 
 退出条件：用户能够登录、上传文件、创建任务并查看状态历史。
 
-## Phase 2：Python Agent MVP
+## Phase 2：Python Agent MVP（已完成）
 
 - AgentState 和 LangGraph 状态图
 - `parse_excel`、`validate_schema`、`clean_data`
@@ -28,16 +28,16 @@
 
 退出条件：命令行或 API 可以对合成 Excel 完成基础审核流程。
 
-## Phase 3：跨服务异步协作
+## Phase 3：跨服务异步协作（MVP 已完成）
 
 - RabbitMQ 请求及结果事件
 - Outbox、消费幂等、超时和有限重试
-- Java 历史查询内部 API
+- Java 不可变文件版本内部下载 API
 - Agent 状态快照和失败现场
 
 退出条件：Java 创建任务后可异步驱动 Python Agent 并持久化全过程。
 
-## Phase 4：制度检索、解释和人工审核
+## Phase 4：制度检索、解释和人工审核（已完成）
 
 - `query_history`、`retrieve_policy`
 - `generate_explanation`、`generate_report`
@@ -63,4 +63,3 @@
 - Docker 部署验证、演示截图、视频和最终评测报告
 
 退出条件：所有公开指标均可由仓库命令重新生成，并保存原始结果。
-

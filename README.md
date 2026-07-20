@@ -2,7 +2,7 @@
 
 FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
 
-> 当前阶段：Phase 1 — Spring Boot 业务 MVP。数据库、用户/RBAC、JWT 认证、文件上传和不可变版本已完成；审核任务仍在开发中。README 不展示任何未经实际测试的效果指标。
+> 当前阶段：Phase 4 — 制度检索、解释、报告与人工审核闭环。高风险任务会在 LangGraph checkpoint 暂停，由 Java RBAC 接口提交复核决定，再通过 RabbitMQ 恢复同一个 Run；最终报告、版本和证据由 Java 持久化。README 不展示任何未经实际测试的效果指标。
 
 ## 项目目标
 
@@ -47,8 +47,26 @@ finagent/
 - Java 新建文件版本：`POST http://localhost:8080/api/v1/files/{fileId}/versions`
 - Java 文件列表与详情：`GET http://localhost:8080/api/v1/files`
 - Java 上传记录：`GET http://localhost:8080/api/v1/files/upload-attempts`
+- Java 创建审核任务：`POST http://localhost:8080/api/v1/audit-tasks`
+- Java 审核任务列表与详情：`GET http://localhost:8080/api/v1/audit-tasks`
+- Java 任务状态迁移：`POST http://localhost:8080/api/v1/audit-tasks/{taskId}/transitions`
+- Java 操作日志：`GET http://localhost:8080/api/v1/operation-logs`
+- Java 发起 Agent 执行：`POST http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution`
+- Java 查询 Agent 执行：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution`
+- Java 提交人工复核：`POST http://localhost:8080/api/v1/audit-tasks/{taskId}/human-reviews`
+- Java 查询最新报告：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/reports/latest`
 - Java Swagger：`http://localhost:8080/swagger-ui.html`
 - Python：`GET http://localhost:8000/api/v1/health`
+- Python Excel 解析：`POST http://localhost:8000/api/v1/tools/parse-excel`
+- Python 字段校验：`POST http://localhost:8000/api/v1/tools/validate-schema`
+- Python 非破坏性清洗：`POST http://localhost:8000/api/v1/tools/clean-data`
+- Python 规则检测：`POST http://localhost:8000/api/v1/tools/detect-rule-anomalies`
+- Python 组合预览：`POST http://localhost:8000/api/v1/tools/audit-preview`
+- Python 创建 Agent Run：`POST http://localhost:8000/api/v1/agent/runs`
+- Python 查询 Agent Run：`GET http://localhost:8000/api/v1/agent/runs/{runId}`
+- Python 恢复人工节点：`POST http://localhost:8000/api/v1/agent/runs/{runId}/resume`
+- Python 工具调用轨迹：`GET http://localhost:8000/api/v1/agent/runs/{runId}/tool-calls`
+- Python 查询生成报告：`GET http://localhost:8000/api/v1/agent/runs/{runId}/report`
 - Python Swagger：`http://localhost:8000/docs`
 - RabbitMQ 管理界面：`http://localhost:15672`
 - 前端：`http://localhost:5173`
@@ -86,6 +104,29 @@ BOOTSTRAP_ADMIN_PASSWORD=请替换为本地强密码
 
 文件上传默认支持 `xlsx`、`xls` 和 `csv`，单文件上限为 20 MiB。每次上传都会生成 SHA-256，原始内容使用随机存储键保存；新版本只新增记录和文件，不覆盖旧版本。容器部署通过独立 Volume 持久化原文件。
 
+审核任务必须绑定一个明确且不可变的文件版本。新任务从 `UPLOADED` 开始，只能按照显式状态机迁移；迁移请求必须提交当前 `version` 作为 `expectedVersion`，过期请求返回 HTTP 409，防止并发覆盖。每次创建和迁移都会记录状态历史及带 `correlationId` 的操作日志，非法迁移同样保留失败日志。
+
+当前状态主路径：
+
+```text
+UPLOADED -> PARSED -> VALIDATED -> ANALYZED
+         -> POLICY_CHECKED -> REPORT_GENERATED -> COMPLETED
+```
+
+需要补充数据或高风险复核时可以进入 `WAITING_FOR_HUMAN`；不可恢复错误和主动终止分别进入 `FAILED`、`CANCELLED`。
+
+Python 数据工具当前只接受 `.xlsx`，单文件默认上限 10 MiB、单工作表默认上限 20,000 行。中文和英文表头会映射为稳定的内部字段；所有清洗在内存副本上完成，并保留原文件 SHA-256、来源行号和逐项变更记录。组合预览在结构校验失败时停止，不会继续执行清洗和异常检测。
+
+Agent Run 会把上传文件保存为不可覆盖的内容寻址副本，LangGraph State 只保存受控文件引用和 SHA-256。正常数据自动经过解析、校验、清洗和规则检测；缺失字段会进入 `DATA_CORRECTION_REQUIRED`，上传修正版后从 checkpoint 恢复；高风险数据会进入 `HIGH_RISK_REVIEW`。低风险路径跳过历史查询和制度检索，直接解释并生成报告；中高风险路径才执行 `query_history → retrieve_policy → generate_explanation → generate_report`。可重试系统异常默认最多重试 2 次，结构或业务错误不重试。Java 任务状态仍是业务事实来源，Python Run 状态只描述工作流执行生命周期。
+
+`retrieve_policy` 当前使用仓库内合成制度的可引用段落检索；接口边界允许后续替换为独立 RAG 服务。解释与报告通过 `NarrativeProvider` 统一接口生成：默认 `mock` 是可复现的离线模板；配置 `LLM_PROVIDER=openai-compatible`、模型地址、密钥和模型名后才调用真实模型。mock 结果不会冒充大模型评测结果。
+
+Java发起Agent执行时，会在同一数据库事务中写入`agent_executions`和`integration_outbox`。后台发布器把版本化请求事件发送到RabbitMQ；Python使用内部服务令牌从Java下载指定的不可变文件版本，校验SHA-256后运行LangGraph，并把结果事件发回Java。Java使用`integration_inbox`去重结果消息。高风险复核决定和恢复命令同样在一个 Java 事务中写入`human_reviews`与Outbox；Python从原 checkpoint 继续，最终报告按版本写入`audit_reports`与`audit_report_evidence`。消息采用至少一次投递语义，双方通过稳定消息ID实现幂等，而不是声称无法保证的绝对“只投递一次”。
+
+完全合成的四场景测试工作簿位于：
+
+- [`data/synthetic/synthetic_expense_audit_cases.xlsx`](data/synthetic/synthetic_expense_audit_cases.xlsx)
+
 ## 分服务验证
 
 Java 服务：
@@ -103,6 +144,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 .\.venv\Scripts\ruff.exe check app tests
 .\.venv\Scripts\pytest.exe --cov=app
+```
+
+当前实际全量结果：Java `62 tests` 全部通过；Python `26 passed`，应用代码覆盖率 `89%`；Ruff和Docker Compose配置校验通过。真实MySQL/RabbitMQ高风险联调已完成：8个工具全部成功，任务经过人工暂停与恢复后到达`COMPLETED/REPORT_GENERATED`，报告版本和5条证据成功落库，两个消息队列最终均为0。应用镜像构建仍未重新完成，因此不记为构建成功。
+
+真实高风险联调可在服务启动后复现：
+
+```powershell
+$env:FINAGENT_E2E_PASSWORD='你的本地管理员密码'
+.\agent-service\.venv\Scripts\python.exe .\scripts\e2e_phase4.py
 ```
 
 Vue 前端：
@@ -132,3 +182,11 @@ npm run build
 - [开发记录](docs/development-log/2026-07-17-phase-0.md)
 - [认证链路开发记录](docs/development-log/2026-07-20-phase-1-authentication.md)
 - [文件版本开发记录](docs/development-log/2026-07-20-phase-1-file-versions.md)
+- [审核任务与状态历史开发记录](docs/development-log/2026-07-20-phase-1-audit-tasks.md)
+- [报销数据契约 v1](docs/design/expense-data-contract-v1.md)
+- [Python 数据工具开发记录](docs/development-log/2026-07-20-phase-2-data-tools.md)
+- [Agent 工作流设计](docs/design/agent-workflow-mvp.md)
+- [LangGraph Agent 工作流开发记录](docs/development-log/2026-07-20-phase-2-agent-workflow.md)
+- [异步消息契约 v1](docs/design/async-agent-message-contract-v1.md)
+- [Java/Python 异步协作开发记录](docs/development-log/2026-07-20-phase-3-async-integration.md)
+- [制度检索、报告和人工恢复开发记录](docs/development-log/2026-07-20-phase-4-human-review-and-report.md)
