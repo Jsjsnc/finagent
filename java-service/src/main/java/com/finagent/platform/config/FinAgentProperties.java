@@ -29,7 +29,8 @@ public record FinAgentProperties(
             @NotBlank String displayName) {
     }
 
-    public record Storage(@NotNull Path root) {
+    public record Storage(
+            @NotNull Path root,
+            @Min(1) long maxFileSizeBytes) {
     }
 }
-

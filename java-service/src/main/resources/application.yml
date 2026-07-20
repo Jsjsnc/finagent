@@ -15,11 +15,17 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
+      repositories:
+        enabled: false
   rabbitmq:
     host: ${SPRING_RABBITMQ_HOST:localhost}
     port: ${SPRING_RABBITMQ_PORT:5672}
     username: ${SPRING_RABBITMQ_USERNAME:finagent}
     password: ${SPRING_RABBITMQ_PASSWORD:change_me}
+  servlet:
+    multipart:
+      max-file-size: ${MAX_UPLOAD_SIZE:20MB}
+      max-request-size: ${MAX_UPLOAD_SIZE:20MB}
 
 server:
   port: ${SERVER_PORT:8080}
@@ -29,7 +35,7 @@ server:
 finagent:
   security:
     jwt-secret: ${JWT_SECRET:development_only_replace_this_secret}
-    issuer: finagent-java-service
+    issuer: ${JWT_ISSUER:https://finagent.local}
     access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:60}
   bootstrap:
     enabled: ${FINAGENT_BOOTSTRAP_ENABLED:false}
@@ -38,6 +44,7 @@ finagent:
     display-name: ${BOOTSTRAP_ADMIN_DISPLAY_NAME:系统管理员}
   storage:
     root: ${FILE_STORAGE_ROOT:./storage/files}
+    max-file-size-bytes: ${FILE_MAX_SIZE_BYTES:20971520}
 
 springdoc:
   swagger-ui:
@@ -54,4 +61,3 @@ management:
     health:
       probes:
         enabled: true
-

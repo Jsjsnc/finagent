@@ -65,6 +65,17 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-finagent}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-change_me}
       JWT_SECRET: ${JWT_SECRET:-development_only_replace_this_secret}
+      JWT_ISSUER: ${JWT_ISSUER:-https://finagent.local}
+      JWT_ACCESS_TOKEN_MINUTES: ${JWT_ACCESS_TOKEN_MINUTES:-60}
+      FINAGENT_BOOTSTRAP_ENABLED: ${FINAGENT_BOOTSTRAP_ENABLED:-false}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_DISPLAY_NAME: ${BOOTSTRAP_ADMIN_DISPLAY_NAME:-系统管理员}
+      FILE_STORAGE_ROOT: ${FILE_STORAGE_ROOT:-/app/storage/files}
+      FILE_MAX_SIZE_BYTES: ${FILE_MAX_SIZE_BYTES:-20971520}
+      MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-20MB}
+    volumes:
+      - java-file-storage:/app/storage/files
     ports:
       - "${JAVA_SERVICE_PORT:-8080}:8080"
     depends_on:
@@ -132,4 +143,4 @@ volumes:
   mysql-data:
   redis-data:
   rabbitmq-data:
-
+  java-file-storage:

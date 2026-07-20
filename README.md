@@ -2,7 +2,7 @@
 
 FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
 
-> 当前阶段：Phase 0 — 工程骨架与开发环境。业务功能尚未开始实现，README 不展示任何未经实际测试的效果指标。
+> 当前阶段：Phase 1 — Spring Boot 业务 MVP。数据库、用户/RBAC、JWT 认证、文件上传和不可变版本已完成；审核任务仍在开发中。README 不展示任何未经实际测试的效果指标。
 
 ## 项目目标
 
@@ -38,9 +38,16 @@ finagent/
 
 ## 当前可用入口
 
-当前工程骨架提供以下健康检查：
+当前已提供以下接口和开发入口：
 
 - Java：`GET http://localhost:8080/api/v1/health`
+- Java 登录：`POST http://localhost:8080/api/v1/auth/login`
+- Java 当前用户：`GET http://localhost:8080/api/v1/auth/me`
+- Java 新建财务文件：`POST http://localhost:8080/api/v1/files`
+- Java 新建文件版本：`POST http://localhost:8080/api/v1/files/{fileId}/versions`
+- Java 文件列表与详情：`GET http://localhost:8080/api/v1/files`
+- Java 上传记录：`GET http://localhost:8080/api/v1/files/upload-attempts`
+- Java Swagger：`http://localhost:8080/swagger-ui.html`
 - Python：`GET http://localhost:8000/api/v1/health`
 - Python Swagger：`http://localhost:8000/docs`
 - RabbitMQ 管理界面：`http://localhost:15672`
@@ -66,6 +73,18 @@ docker compose up --build
 ```
 
 MySQL、Redis和RabbitMQ容器已完成健康检查。应用镜像构建目前受本机Docker Hub DNS解析异常影响；Java、Python和前端已改用宿主机进程完成运行时冒烟测试。详细证据见开发记录。
+
+首次创建本地管理员时，在未提交的 `.env` 中显式配置：
+
+```dotenv
+FINAGENT_BOOTSTRAP_ENABLED=true
+BOOTSTRAP_ADMIN_USERNAME=admin
+BOOTSTRAP_ADMIN_PASSWORD=请替换为本地强密码
+```
+
+管理员创建成功后可将 `FINAGENT_BOOTSTRAP_ENABLED` 改回 `false`。初始化器具备幂等检查，重复启动不会重复插入同名用户；密码只以 BCrypt 哈希保存。
+
+文件上传默认支持 `xlsx`、`xls` 和 `csv`，单文件上限为 20 MiB。每次上传都会生成 SHA-256，原始内容使用随机存储键保存；新版本只新增记录和文件，不覆盖旧版本。容器部署通过独立 Volume 持久化原文件。
 
 ## 分服务验证
 
@@ -111,3 +130,5 @@ npm run build
 - [Windows 开发环境](docs/setup/windows.md)
 - [服务边界 ADR](docs/adr/0001-service-boundaries.md)
 - [开发记录](docs/development-log/2026-07-17-phase-0.md)
+- [认证链路开发记录](docs/development-log/2026-07-20-phase-1-authentication.md)
+- [文件版本开发记录](docs/development-log/2026-07-20-phase-1-file-versions.md)
