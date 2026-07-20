@@ -32,7 +32,10 @@ frontend/coverage/
 .DS_Store
 Thumbs.db
 
-# Runtime data
-storage/
-reports/
-tmp/
+# Runtime data (root or service runtime directories only; do not ignore source packages)
+/storage/
+/reports/
+/tmp/
+/outputs/
+java-service/storage/
+agent-service/storage/

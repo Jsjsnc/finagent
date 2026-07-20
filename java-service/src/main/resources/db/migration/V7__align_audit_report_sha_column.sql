@@ -1,0 +1,2 @@
+ALTER TABLE audit_reports
+    MODIFY COLUMN content_sha256 VARCHAR(64) NOT NULL;

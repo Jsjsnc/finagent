@@ -8,8 +8,8 @@ RUN addgroup --system finagent && adduser --system --ingroup finagent finagent
 COPY pyproject.toml ./
 COPY app ./app
 RUN pip install --no-cache-dir .
+RUN mkdir -p /app/storage/agent && chown -R finagent:finagent /app/storage
 
 USER finagent
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-

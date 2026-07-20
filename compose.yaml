@@ -74,6 +74,14 @@ services:
       FILE_STORAGE_ROOT: ${FILE_STORAGE_ROOT:-/app/storage/files}
       FILE_MAX_SIZE_BYTES: ${FILE_MAX_SIZE_BYTES:-20971520}
       MAX_UPLOAD_SIZE: ${MAX_UPLOAD_SIZE:-20MB}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-development_internal_service_token_change_me}
+      FINAGENT_EXCHANGE: ${FINAGENT_EXCHANGE:-finagent.audit}
+      AGENT_REQUEST_QUEUE: ${AGENT_REQUEST_QUEUE:-finagent.agent.requests}
+      AGENT_RESULT_QUEUE: ${AGENT_RESULT_QUEUE:-finagent.agent.results}
+      AGENT_REQUEST_ROUTING_KEY: ${AGENT_REQUEST_ROUTING_KEY:-audit.agent.requested.v1}
+      AGENT_RESULT_ROUTING_KEY: ${AGENT_RESULT_ROUTING_KEY:-audit.agent.result.v1}
+      OUTBOX_POLL_INTERVAL_MS: ${OUTBOX_POLL_INTERVAL_MS:-1000}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-10}
     volumes:
       - java-file-storage:/app/storage/files
     ports:
@@ -99,12 +107,34 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-development}
       JAVA_SERVICE_BASE_URL: http://java-service:8080
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-development_internal_service_token_change_me}
+      RABBITMQ_ENABLED: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_DEFAULT_USER:-finagent}
+      RABBITMQ_PASSWORD: ${RABBITMQ_DEFAULT_PASS:-change_me}
+      RABBITMQ_VIRTUAL_HOST: /
+      RABBITMQ_EXCHANGE: ${FINAGENT_EXCHANGE:-finagent.audit}
+      AGENT_REQUEST_QUEUE: ${AGENT_REQUEST_QUEUE:-finagent.agent.requests}
+      AGENT_REQUEST_ROUTING_KEY: ${AGENT_REQUEST_ROUTING_KEY:-audit.agent.requested.v1}
+      AGENT_RESULT_ROUTING_KEY: ${AGENT_RESULT_ROUTING_KEY:-audit.agent.result.v1}
+      RABBITMQ_PREFETCH_COUNT: ${RABBITMQ_PREFETCH_COUNT:-1}
+      MAX_EXCEL_SIZE_BYTES: ${MAX_EXCEL_SIZE_BYTES:-10485760}
+      MAX_EXCEL_ROWS: ${MAX_EXCEL_ROWS:-20000}
+      HIGH_AMOUNT_THRESHOLD: ${HIGH_AMOUNT_THRESHOLD:-10000.00}
+      DEFAULT_CURRENCY: ${DEFAULT_CURRENCY:-CNY}
+      AGENT_STORAGE_ROOT: ${AGENT_STORAGE_ROOT:-/app/storage/agent}
+      AGENT_CHECKPOINT_DB: ${AGENT_CHECKPOINT_DB:-/app/storage/agent/checkpoints.sqlite3}
+      AGENT_MAX_RETRIES: ${AGENT_MAX_RETRIES:-2}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      POLICY_ROOT: ${POLICY_ROOT:-/app/app/resources/policies}
     ports:
       - "${AGENT_SERVICE_PORT:-8000}:8000"
+    volumes:
+      - agent-storage:/app/storage/agent
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -144,3 +174,4 @@ volumes:
   redis-data:
   rabbitmq-data:
   java-file-storage:
+  agent-storage:

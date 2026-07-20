@@ -1,12 +1,16 @@
 package com.finagent.platform.common.api;
 
+import com.finagent.platform.audit.service.AuditTaskException;
 import com.finagent.platform.auth.service.InvalidCredentialsException;
 import com.finagent.platform.file.service.FileOperationException;
+import com.finagent.platform.integration.service.IntegrationException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -55,6 +59,54 @@ public class GlobalExceptionHandler {
                 exception.getMessage(),
                 request.getRequestURI());
         return ResponseEntity.status(exception.getStatus()).body(body);
+    }
+
+    @ExceptionHandler(AuditTaskException.class)
+    ResponseEntity<ApiErrorResponse> handleAuditTask(
+            AuditTaskException exception,
+            HttpServletRequest request) {
+        ApiErrorResponse body = ApiErrorResponse.of(
+                exception.getStatus().value(),
+                exception.getCode(),
+                exception.getMessage(),
+                request.getRequestURI());
+        return ResponseEntity.status(exception.getStatus()).body(body);
+    }
+
+    @ExceptionHandler(IntegrationException.class)
+    ResponseEntity<ApiErrorResponse> handleIntegration(
+            IntegrationException exception,
+            HttpServletRequest request) {
+        ApiErrorResponse body = ApiErrorResponse.of(
+                exception.getStatus().value(),
+                exception.getCode(),
+                exception.getMessage(),
+                request.getRequestURI());
+        return ResponseEntity.status(exception.getStatus()).body(body);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ApiErrorResponse> handleOptimisticLock(
+            OptimisticLockingFailureException exception,
+            HttpServletRequest request) {
+        ApiErrorResponse body = ApiErrorResponse.of(
+                HttpStatus.CONFLICT.value(),
+                "AUDIT_TASK_VERSION_CONFLICT",
+                "审核任务已被其他请求更新，请刷新后重试",
+                request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiErrorResponse> handleMalformedRequest(
+            HttpMessageNotReadableException exception,
+            HttpServletRequest request) {
+        ApiErrorResponse body = ApiErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                "MALFORMED_REQUEST",
+                "请求体格式错误或包含不支持的枚举值",
+                request.getRequestURI());
+        return ResponseEntity.badRequest().body(body);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

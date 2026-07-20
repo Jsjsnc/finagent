@@ -45,6 +45,15 @@ finagent:
   storage:
     root: ${FILE_STORAGE_ROOT:./storage/files}
     max-file-size-bytes: ${FILE_MAX_SIZE_BYTES:20971520}
+  integration:
+    internal-service-token: ${INTERNAL_SERVICE_TOKEN:development_internal_service_token_change_me}
+    exchange: ${FINAGENT_EXCHANGE:finagent.audit}
+    request-queue: ${AGENT_REQUEST_QUEUE:finagent.agent.requests}
+    result-queue: ${AGENT_RESULT_QUEUE:finagent.agent.results}
+    request-routing-key: ${AGENT_REQUEST_ROUTING_KEY:audit.agent.requested.v1}
+    result-routing-key: ${AGENT_RESULT_ROUTING_KEY:audit.agent.result.v1}
+    outbox-poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:1000}
+    outbox-max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
 
 springdoc:
   swagger-ui:
