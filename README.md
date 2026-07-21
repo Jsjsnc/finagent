@@ -2,7 +2,7 @@
 
 FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
 
-> 当前阶段：Phase 4 — 制度检索、解释、报告与人工审核闭环。高风险任务会在 LangGraph checkpoint 暂停，由 Java RBAC 接口提交复核决定，再通过 RabbitMQ 恢复同一个 Run；最终报告、版本和证据由 Java 持久化。README 不展示任何未经实际测试的效果指标。
+> 当前阶段：Phase 5A — 企业级前端静态体验已完成，包含品牌登录页、审核工作台、任务列表、核心任务详情、Agent 工具轨迹、异常证据、人工复核、报告预览、文件版本和审计日志。页面目前使用明确标注的演示数据，尚未接入 Java API；README 不展示任何未经实际测试的效果指标。
 
 ## 项目目标
 
@@ -18,7 +18,7 @@ FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent �
 | --- | --- |
 | Java 业务服务 | Java 21、Spring Boot 3、Spring Security、MySQL、Redis、RabbitMQ |
 | Python Agent 服务 | Python 3.11+、FastAPI、LangGraph、pandas、openpyxl |
-| 前端 | Vue 3、TypeScript、Vite |
+| 前端 | Vue 3、TypeScript、Vue Router、Lucide、Vite |
 | 部署 | Docker、Docker Compose |
 | 测试 | JUnit 5、pytest、Vitest，后续加入 Testcontainers 与 Playwright |
 
@@ -69,7 +69,9 @@ finagent/
 - Python 查询生成报告：`GET http://localhost:8000/api/v1/agent/runs/{runId}/report`
 - Python Swagger：`http://localhost:8000/docs`
 - RabbitMQ 管理界面：`http://localhost:15672`
-- 前端：`http://localhost:5173`
+- 前端工作台：`http://localhost:5173`
+- 前端品牌登录页：`http://localhost:5173/login`
+- 前端高风险任务详情演示：`http://localhost:5173/tasks/3`
 
 ## 本地开发要求
 
@@ -148,6 +150,8 @@ python -m venv .venv
 
 当前实际全量结果：Java `62 tests` 全部通过；Python `26 passed`，应用代码覆盖率 `89%`；Ruff和Docker Compose配置校验通过。真实MySQL/RabbitMQ高风险联调已完成：8个工具全部成功，任务经过人工暂停与恢复后到达`COMPLETED/REPORT_GENERATED`，报告版本和5条证据成功落库，两个消息队列最终均为0。应用镜像构建仍未重新完成，因此不记为构建成功。
 
+前端 Phase 5A 的实际验证结果：Vitest `2 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `160.39 kB`（gzip `59.62 kB`）、CSS `47.49 kB`（gzip `9.95 kB`）。工作台、任务详情、人工复核弹窗与品牌登录页已在 `1440 × 900` 视口完成浏览器视觉验收，控制台无 warning/error。页面中的任务数量、耗时、金额和完成率属于界面演示数据，不是项目评测指标。
+
 真实高风险联调可在服务启动后复现：
 
 ```powershell
@@ -163,6 +167,8 @@ npm install
 npm test
 npm run build
 ```
+
+当前前端使用静态演示数据验证信息架构和视觉层级。下一步 Phase 5B 会增加统一 HTTP 客户端、JWT 会话、路由守卫和错误状态，并依次接入登录、文件、任务、Agent 执行、人工复核、报告及日志 API。
 
 ## 开发原则
 
@@ -190,3 +196,5 @@ npm run build
 - [异步消息契约 v1](docs/design/async-agent-message-contract-v1.md)
 - [Java/Python 异步协作开发记录](docs/development-log/2026-07-20-phase-3-async-integration.md)
 - [制度检索、报告和人工恢复开发记录](docs/development-log/2026-07-20-phase-4-human-review-and-report.md)
+- [前端体验设计](docs/design/frontend-experience.md)
+- [前端高保真静态体验开发记录](docs/development-log/2026-07-21-phase-5-frontend-showcase.md)

@@ -1,16 +1,25 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import App from './App.vue'
+import RiskBadge from './components/RiskBadge.vue'
+import { evidence, tasks, toolRuns } from './data/demo'
 
-describe('App', () => {
-  it('shows the current project phase and both backend services', () => {
-    const wrapper = mount(App)
+describe('FinAgent frontend showcase', () => {
+  it('keeps the demo story aligned with the implemented agent workflow', () => {
+    const highRiskTask = tasks.find((task) => task.id === 3)
 
-    expect(wrapper.text()).toContain('FinAgent')
-    expect(wrapper.text()).toContain('Phase 0')
-    expect(wrapper.text()).toContain('Java 业务平台')
-    expect(wrapper.text()).toContain('Python Agent 服务')
+    expect(highRiskTask?.state).toBe('WAITING_FOR_HUMAN')
+    expect(highRiskTask?.risk).toBe('HIGH')
+    expect(toolRuns).toHaveLength(8)
+    expect(toolRuns.at(-1)?.name).toBe('generate_report')
+    expect(toolRuns.at(-1)?.status).toBe('WAITING')
+    expect(evidence.some((item) => item.type === 'RULE')).toBe(true)
+  })
+
+  it('renders a localized risk badge', () => {
+    const wrapper = mount(RiskBadge, { props: { level: 'HIGH', dot: true } })
+
+    expect(wrapper.text()).toContain('高风险')
+    expect(wrapper.find('.risk-badge__dot').exists()).toBe(true)
   })
 })
-
