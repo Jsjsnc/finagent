@@ -1,0 +1,537 @@
+{
+  "dataset_id": "finagent-expense-audit-eval-v1",
+  "version": "1.0.0",
+  "seed": 20260721,
+  "generated_on": "2026-07-21",
+  "synthetic": true,
+  "description": "完全合成的财务报销审核评测集，不包含真实企业、个人或实习数据。",
+  "policy": {
+    "high_amount_threshold": 10000.0,
+    "default_currency": "CNY",
+    "max_retries": 2
+  },
+  "required_scenarios": [
+    "normal_file",
+    "missing_fields",
+    "format_errors",
+    "duplicate_data",
+    "abnormal_amount",
+    "policy_conflict",
+    "tool_timeout",
+    "database_query_failure",
+    "high_risk_human_review"
+  ],
+  "default_columns": [
+    "expense_id",
+    "employee_id",
+    "department",
+    "expense_date",
+    "submission_date",
+    "expense_type",
+    "amount",
+    "invoice_number",
+    "merchant",
+    "currency",
+    "description"
+  ],
+  "column_headers": {
+    "expense_id": "报销单号",
+    "employee_id": "员工编号",
+    "department": "部门",
+    "expense_date": "费用日期",
+    "submission_date": "提交日期",
+    "expense_type": "费用类型",
+    "amount": "金额（元）",
+    "invoice_number": "发票号码",
+    "merchant": "商户名称",
+    "currency": "币种",
+    "description": "备注"
+  },
+  "tool_paths": {
+    "low_complete": [
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies",
+      "generate_explanation",
+      "generate_report"
+    ],
+    "medium_complete": [
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies",
+      "query_history",
+      "retrieve_policy",
+      "generate_explanation",
+      "generate_report"
+    ],
+    "high_approved": [
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies",
+      "query_history",
+      "retrieve_policy",
+      "generate_explanation",
+      "generate_report"
+    ],
+    "high_rejected": [
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies"
+    ],
+    "data_wait": [
+      "parse_excel",
+      "validate_schema"
+    ],
+    "data_replaced": [
+      "parse_excel",
+      "validate_schema",
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies",
+      "generate_explanation",
+      "generate_report"
+    ],
+    "parse_retry_recovered": [
+      "parse_excel",
+      "parse_excel",
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies",
+      "generate_explanation",
+      "generate_report"
+    ],
+    "parse_retry_exhausted": [
+      "parse_excel",
+      "parse_excel",
+      "parse_excel"
+    ],
+    "history_retry_recovered": [
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies",
+      "query_history",
+      "query_history",
+      "retrieve_policy",
+      "generate_explanation",
+      "generate_report"
+    ],
+    "history_retry_exhausted": [
+      "parse_excel",
+      "validate_schema",
+      "clean_data",
+      "detect_rule_anomalies",
+      "query_history",
+      "query_history",
+      "query_history"
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "NORMAL-001",
+      "scenario": "normal_file",
+      "title": "单条正常交通费",
+      "input": {
+        "file_name": "normal_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-N001", "employee_id": "EV-E001", "department": "财务部", "expense_date": "2026-07-01", "submission_date": "2026-07-02", "expense_type": "交通费", "amount": 128.5, "invoice_number": "EV-FP-N001", "merchant": "合成轨道交通", "currency": "CNY", "description": "正常低风险样本"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": null,
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "LOW", "audit_passed": true, "wait_reason": null, "tool_path": "low_complete", "issues": [], "report_expected": true}
+    },
+    {
+      "case_id": "NORMAL-002",
+      "scenario": "normal_file",
+      "title": "单条正常住宿费",
+      "input": {
+        "file_name": "normal_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-N002", "employee_id": "EV-E002", "department": "销售部", "expense_date": "2026-07-03", "submission_date": "2026-07-04", "expense_type": "住宿费", "amount": 980.0, "invoice_number": "EV-FP-N002", "merchant": "合成酒店A", "currency": "CNY", "description": "正常低风险样本"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": null,
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "LOW", "audit_passed": true, "wait_reason": null, "tool_path": "low_complete", "issues": [], "report_expected": true}
+    },
+    {
+      "case_id": "NORMAL-003",
+      "scenario": "normal_file",
+      "title": "多条正常混合费用",
+      "input": {
+        "file_name": "normal_003.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-N003-A", "employee_id": "EV-E003", "department": "研发部", "expense_date": "2026-07-05", "submission_date": "2026-07-06", "expense_type": "办公用品", "amount": 245.8, "invoice_number": "EV-FP-N003-A", "merchant": "合成文具店", "currency": "CNY", "description": "正常办公采购"},
+          {"expense_id": "EV-N003-B", "employee_id": "EV-E004", "department": "人力资源部", "expense_date": "2026-07-06", "submission_date": "2026-07-07", "expense_type": "培训费", "amount": 1200.0, "invoice_number": "EV-FP-N003-B", "merchant": "合成培训机构", "currency": "CNY", "description": "正常培训费用"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": null,
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "LOW", "audit_passed": true, "wait_reason": null, "tool_path": "low_complete", "issues": [], "report_expected": true}
+    },
+    {
+      "case_id": "MISSING-001",
+      "scenario": "missing_fields",
+      "title": "缺少发票号码列",
+      "input": {
+        "file_name": "missing_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": ["invoice_number"],
+        "rows": [
+          {"expense_id": "EV-M001", "employee_id": "EV-E011", "department": "财务部", "expense_date": "2026-07-01", "submission_date": "2026-07-02", "expense_type": "交通费", "amount": 120.0, "merchant": "合成轨道交通", "currency": "CNY", "description": "缺少必填列"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "DATA_CORRECTION_REQUIRED", "action": null, "comment": null, "replacement_input": null},
+      "expected": {"final_status": "WAITING_FOR_HUMAN", "stage": "VALIDATED", "risk_level": null, "audit_passed": null, "wait_reason": "DATA_CORRECTION_REQUIRED", "tool_path": "data_wait", "issues": [{"code": "MISSING_REQUIRED_COLUMN", "count": 1}], "report_expected": false}
+    },
+    {
+      "case_id": "MISSING-002",
+      "scenario": "missing_fields",
+      "title": "员工编号必填值为空",
+      "input": {
+        "file_name": "missing_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-M002", "employee_id": null, "department": "销售部", "expense_date": "2026-07-03", "submission_date": "2026-07-04", "expense_type": "住宿费", "amount": 720.0, "invoice_number": "EV-FP-M002", "merchant": "合成酒店B", "currency": "CNY", "description": "缺少必填值"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "DATA_CORRECTION_REQUIRED", "action": null, "comment": null, "replacement_input": null},
+      "expected": {"final_status": "WAITING_FOR_HUMAN", "stage": "VALIDATED", "risk_level": null, "audit_passed": null, "wait_reason": "DATA_CORRECTION_REQUIRED", "tool_path": "data_wait", "issues": [{"code": "MISSING_REQUIRED_VALUE", "count": 1}], "report_expected": false}
+    },
+    {
+      "case_id": "MISSING-003",
+      "scenario": "missing_fields",
+      "title": "缺少部门列",
+      "input": {
+        "file_name": "missing_003.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": ["department"],
+        "rows": [
+          {"expense_id": "EV-M003", "employee_id": "EV-E013", "expense_date": "2026-07-05", "submission_date": "2026-07-06", "expense_type": "办公用品", "amount": 360.0, "invoice_number": "EV-FP-M003", "merchant": "合成文具店", "currency": "CNY", "description": "缺少部门列"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "DATA_CORRECTION_REQUIRED", "action": null, "comment": null, "replacement_input": null},
+      "expected": {"final_status": "WAITING_FOR_HUMAN", "stage": "VALIDATED", "risk_level": null, "audit_passed": null, "wait_reason": "DATA_CORRECTION_REQUIRED", "tool_path": "data_wait", "issues": [{"code": "MISSING_REQUIRED_COLUMN", "count": 1}], "report_expected": false}
+    },
+    {
+      "case_id": "FORMAT-001",
+      "scenario": "format_errors",
+      "title": "金额格式无法解析",
+      "input": {
+        "file_name": "format_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-F001", "employee_id": "EV-E021", "department": "财务部", "expense_date": "2026-07-01", "submission_date": "2026-07-02", "expense_type": "交通费", "amount": "金额未知", "invoice_number": "EV-FP-F001", "merchant": "合成轨道交通", "currency": "CNY", "description": "非法金额格式"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "DATA_CORRECTION_REQUIRED", "action": null, "comment": null, "replacement_input": null},
+      "expected": {"final_status": "WAITING_FOR_HUMAN", "stage": "VALIDATED", "risk_level": null, "audit_passed": null, "wait_reason": "DATA_CORRECTION_REQUIRED", "tool_path": "data_wait", "issues": [{"code": "INVALID_AMOUNT_FORMAT", "count": 1}], "report_expected": false}
+    },
+    {
+      "case_id": "FORMAT-002",
+      "scenario": "format_errors",
+      "title": "费用日期不存在",
+      "input": {
+        "file_name": "format_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-F002", "employee_id": "EV-E022", "department": "销售部", "expense_date": "2026-02-30", "submission_date": "2026-03-01", "expense_type": "住宿费", "amount": 680.0, "invoice_number": "EV-FP-F002", "merchant": "合成酒店C", "currency": "CNY", "description": "非法日期格式"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "DATA_CORRECTION_REQUIRED", "action": null, "comment": null, "replacement_input": null},
+      "expected": {"final_status": "WAITING_FOR_HUMAN", "stage": "VALIDATED", "risk_level": null, "audit_passed": null, "wait_reason": "DATA_CORRECTION_REQUIRED", "tool_path": "data_wait", "issues": [{"code": "INVALID_DATE_FORMAT", "count": 1}], "report_expected": false}
+    },
+    {
+      "case_id": "DUPLICATE-001",
+      "scenario": "duplicate_data",
+      "title": "重复报销单号",
+      "input": {
+        "file_name": "duplicate_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-D001", "employee_id": "EV-E031", "department": "销售部", "expense_date": "2026-07-08", "submission_date": "2026-07-09", "expense_type": "交通费", "amount": 320.0, "invoice_number": "EV-FP-D001-A", "merchant": "合成出行平台", "currency": "CNY", "description": "重复单号第一行"},
+          {"expense_id": "EV-D001", "employee_id": "EV-E032", "department": "销售部", "expense_date": "2026-07-08", "submission_date": "2026-07-09", "expense_type": "交通费", "amount": 280.0, "invoice_number": "EV-FP-D001-B", "merchant": "合成出行平台", "currency": "CNY", "description": "重复单号第二行"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：已核对重复单号并保留审计结论", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "DUPLICATE_EXPENSE_ID", "count": 2}], "report_expected": true}
+    },
+    {
+      "case_id": "DUPLICATE-002",
+      "scenario": "duplicate_data",
+      "title": "重复发票号码",
+      "input": {
+        "file_name": "duplicate_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-D002-A", "employee_id": "EV-E033", "department": "研发部", "expense_date": "2026-07-09", "submission_date": "2026-07-10", "expense_type": "办公用品", "amount": 450.0, "invoice_number": "EV-FP-D002", "merchant": "合成文具店", "currency": "CNY", "description": "重复发票第一行"},
+          {"expense_id": "EV-D002-B", "employee_id": "EV-E034", "department": "研发部", "expense_date": "2026-07-09", "submission_date": "2026-07-10", "expense_type": "办公用品", "amount": 520.0, "invoice_number": "EV-FP-D002", "merchant": "合成文具店", "currency": "CNY", "description": "重复发票第二行"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：已核对重复发票", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "DUPLICATE_INVOICE_NUMBER", "count": 2}], "report_expected": true}
+    },
+    {
+      "case_id": "DUPLICATE-003",
+      "scenario": "duplicate_data",
+      "title": "报销单号与发票号码同时重复",
+      "input": {
+        "file_name": "duplicate_003.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-D003", "employee_id": "EV-E035", "department": "市场部", "expense_date": "2026-07-10", "submission_date": "2026-07-11", "expense_type": "业务招待", "amount": 800.0, "invoice_number": "EV-FP-D003", "merchant": "合成餐厅", "currency": "CNY", "description": "双重重复第一行"},
+          {"expense_id": "EV-D003", "employee_id": "EV-E036", "department": "市场部", "expense_date": "2026-07-10", "submission_date": "2026-07-11", "expense_type": "业务招待", "amount": 900.0, "invoice_number": "EV-FP-D003", "merchant": "合成餐厅", "currency": "CNY", "description": "双重重复第二行"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "REJECT", "comment": "评测预设：双重重复风险拒绝继续", "replacement_input": null},
+      "expected": {"final_status": "CANCELLED", "stage": "ANALYZED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "DUPLICATE_EXPENSE_ID", "count": 2}, {"code": "DUPLICATE_INVOICE_NUMBER", "count": 2}], "report_expected": false}
+    },
+    {
+      "case_id": "AMOUNT-001",
+      "scenario": "abnormal_amount",
+      "title": "单笔高金额",
+      "input": {
+        "file_name": "amount_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-A001", "employee_id": "EV-E041", "department": "销售部", "expense_date": "2026-07-11", "submission_date": "2026-07-12", "expense_type": "差旅费", "amount": 15001.0, "invoice_number": "EV-FP-A001", "merchant": "合成差旅供应商", "currency": "CNY", "description": "超过高金额阈值"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：大额凭证核对完成", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": true, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "HIGH_AMOUNT", "count": 1}], "report_expected": true}
+    },
+    {
+      "case_id": "AMOUNT-002",
+      "scenario": "abnormal_amount",
+      "title": "金额为零",
+      "input": {
+        "file_name": "amount_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-A002", "employee_id": "EV-E042", "department": "财务部", "expense_date": "2026-07-12", "submission_date": "2026-07-13", "expense_type": "办公用品", "amount": 0.0, "invoice_number": "EV-FP-A002", "merchant": "合成文具店", "currency": "CNY", "description": "零金额异常"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：保留不通过结论并生成报告", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "NON_POSITIVE_AMOUNT", "count": 1}], "report_expected": true}
+    },
+    {
+      "case_id": "AMOUNT-003",
+      "scenario": "abnormal_amount",
+      "title": "负金额并拒绝继续",
+      "input": {
+        "file_name": "amount_003.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-A003", "employee_id": "EV-E043", "department": "研发部", "expense_date": "2026-07-13", "submission_date": "2026-07-14", "expense_type": "办公用品", "amount": -50.0, "invoice_number": "EV-FP-A003", "merchant": "合成文具店", "currency": "CNY", "description": "负金额异常"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "REJECT", "comment": "评测预设：负金额数据拒绝继续", "replacement_input": null},
+      "expected": {"final_status": "CANCELLED", "stage": "ANALYZED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "NON_POSITIVE_AMOUNT", "count": 1}], "report_expected": false}
+    },
+    {
+      "case_id": "POLICY-001",
+      "scenario": "policy_conflict",
+      "title": "未知费用类型",
+      "input": {
+        "file_name": "policy_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-P001", "employee_id": "EV-E051", "department": "市场部", "expense_date": "2026-07-14", "submission_date": "2026-07-15", "expense_type": "项目推广费", "amount": 880.0, "invoice_number": "EV-FP-P001", "merchant": "合成推广服务商", "currency": "CNY", "description": "费用类型不在枚举"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": null,
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "MEDIUM", "audit_passed": true, "wait_reason": null, "tool_path": "medium_complete", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "report_expected": true}
+    },
+    {
+      "case_id": "POLICY-002",
+      "scenario": "policy_conflict",
+      "title": "费用日期晚于提交日期",
+      "input": {
+        "file_name": "policy_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-P002", "employee_id": "EV-E052", "department": "销售部", "expense_date": "2026-07-16", "submission_date": "2026-07-15", "expense_type": "差旅费", "amount": 1680.0, "invoice_number": "EV-FP-P002", "merchant": "合成差旅供应商", "currency": "CNY", "description": "日期顺序冲突"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：确认日期冲突并生成不通过报告", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "EXPENSE_AFTER_SUBMISSION", "count": 1}], "report_expected": true}
+    },
+    {
+      "case_id": "POLICY-003",
+      "scenario": "policy_conflict",
+      "title": "未知费用类型与日期冲突",
+      "input": {
+        "file_name": "policy_003.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-P003", "employee_id": "EV-E053", "department": "采购部", "expense_date": "2026-07-18", "submission_date": "2026-07-17", "expense_type": "临时服务费", "amount": 3600.0, "invoice_number": "EV-FP-P003", "merchant": "合成服务商", "currency": "CNY", "description": "复合制度冲突"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：复合冲突核对完成", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "EXPENSE_AFTER_SUBMISSION", "count": 1}, {"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "report_expected": true}
+    },
+    {
+      "case_id": "TIMEOUT-001",
+      "scenario": "tool_timeout",
+      "title": "解析工具两次超时后恢复",
+      "input": {
+        "file_name": "timeout_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-T001", "employee_id": "EV-E061", "department": "财务部", "expense_date": "2026-07-01", "submission_date": "2026-07-02", "expense_type": "交通费", "amount": 88.0, "invoice_number": "EV-FP-T001", "merchant": "合成轨道交通", "currency": "CNY", "description": "用于注入解析超时"}
+        ]
+      },
+      "fault_injection": {"tool_name": "parse_excel", "exception": "TimeoutError", "failures_before_success": 2},
+      "human_step": null,
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "LOW", "audit_passed": true, "wait_reason": null, "tool_path": "parse_retry_recovered", "issues": [], "report_expected": true}
+    },
+    {
+      "case_id": "TIMEOUT-002",
+      "scenario": "tool_timeout",
+      "title": "解析工具超时并耗尽重试",
+      "input": {
+        "file_name": "timeout_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-T002", "employee_id": "EV-E062", "department": "财务部", "expense_date": "2026-07-03", "submission_date": "2026-07-04", "expense_type": "交通费", "amount": 96.0, "invoice_number": "EV-FP-T002", "merchant": "合成轨道交通", "currency": "CNY", "description": "用于验证重试耗尽"}
+        ]
+      },
+      "fault_injection": {"tool_name": "parse_excel", "exception": "TimeoutError", "failures_before_success": 3},
+      "human_step": null,
+      "expected": {"final_status": "FAILED", "stage": "UPLOADED", "risk_level": null, "audit_passed": null, "wait_reason": null, "tool_path": "parse_retry_exhausted", "issues": [], "error_code": "TRANSIENT_TOOL_ERROR", "report_expected": false}
+    },
+    {
+      "case_id": "DBFAIL-001",
+      "scenario": "database_query_failure",
+      "title": "历史查询一次失败后恢复",
+      "input": {
+        "file_name": "dbfail_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-DB001", "employee_id": "EV-E071", "department": "市场部", "expense_date": "2026-07-04", "submission_date": "2026-07-05", "expense_type": "专项服务费", "amount": 760.0, "invoice_number": "EV-FP-DB001", "merchant": "合成服务商", "currency": "CNY", "description": "触发中风险历史查询"}
+        ]
+      },
+      "fault_injection": {"tool_name": "query_history", "exception": "ConnectionError", "failures_before_success": 1},
+      "human_step": null,
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "MEDIUM", "audit_passed": true, "wait_reason": null, "tool_path": "history_retry_recovered", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "report_expected": true}
+    },
+    {
+      "case_id": "DBFAIL-002",
+      "scenario": "database_query_failure",
+      "title": "历史查询失败并耗尽重试",
+      "input": {
+        "file_name": "dbfail_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-DB002", "employee_id": "EV-E072", "department": "市场部", "expense_date": "2026-07-05", "submission_date": "2026-07-06", "expense_type": "专项咨询费", "amount": 920.0, "invoice_number": "EV-FP-DB002", "merchant": "合成咨询机构", "currency": "CNY", "description": "用于注入历史数据库故障"}
+        ]
+      },
+      "fault_injection": {"tool_name": "query_history", "exception": "ConnectionError", "failures_before_success": 3},
+      "human_step": null,
+      "expected": {"final_status": "FAILED", "stage": "ANALYZED", "risk_level": "MEDIUM", "audit_passed": true, "wait_reason": null, "tool_path": "history_retry_exhausted", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "error_code": "TRANSIENT_TOOL_ERROR", "report_expected": false}
+    },
+    {
+      "case_id": "HUMAN-001",
+      "scenario": "high_risk_human_review",
+      "title": "高金额人工批准",
+      "input": {
+        "file_name": "human_001.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-H001", "employee_id": "EV-E081", "department": "销售部", "expense_date": "2026-07-06", "submission_date": "2026-07-07", "expense_type": "差旅费", "amount": 22000.0, "invoice_number": "EV-FP-H001", "merchant": "合成差旅供应商", "currency": "CNY", "description": "高风险批准路径"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：人工批准并继续生成报告", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": true, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "HIGH_AMOUNT", "count": 1}], "report_expected": true}
+    },
+    {
+      "case_id": "HUMAN-002",
+      "scenario": "high_risk_human_review",
+      "title": "高金额人工拒绝",
+      "input": {
+        "file_name": "human_002.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": [],
+        "rows": [
+          {"expense_id": "EV-H002", "employee_id": "EV-E082", "department": "销售部", "expense_date": "2026-07-07", "submission_date": "2026-07-08", "expense_type": "业务招待", "amount": 18000.0, "invoice_number": "EV-FP-H002", "merchant": "合成餐厅", "currency": "CNY", "description": "高风险拒绝路径"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "REJECT", "comment": "评测预设：人工拒绝并保留执行现场", "replacement_input": null},
+      "expected": {"final_status": "CANCELLED", "stage": "ANALYZED", "risk_level": "HIGH", "audit_passed": true, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "HIGH_AMOUNT", "count": 1}], "report_expected": false}
+    },
+    {
+      "case_id": "HUMAN-003",
+      "scenario": "high_risk_human_review",
+      "title": "缺列后上传修正版恢复",
+      "input": {
+        "file_name": "human_003_missing.xlsx",
+        "sheet_name": "费用明细",
+        "omit_columns": ["invoice_number"],
+        "rows": [
+          {"expense_id": "EV-H003", "employee_id": "EV-E083", "department": "财务部", "expense_date": "2026-07-08", "submission_date": "2026-07-09", "expense_type": "交通费", "amount": 180.0, "merchant": "合成轨道交通", "currency": "CNY", "description": "首次文件缺列"}
+        ]
+      },
+      "fault_injection": null,
+      "human_step": {
+        "reason": "DATA_CORRECTION_REQUIRED",
+        "action": "REPLACE_FILE",
+        "comment": "评测预设：上传包含发票号码的修正版",
+        "replacement_input": {
+          "file_name": "human_003_corrected.xlsx",
+          "sheet_name": "费用明细",
+          "omit_columns": [],
+          "rows": [
+            {"expense_id": "EV-H003", "employee_id": "EV-E083", "department": "财务部", "expense_date": "2026-07-08", "submission_date": "2026-07-09", "expense_type": "交通费", "amount": 180.0, "invoice_number": "EV-FP-H003", "merchant": "合成轨道交通", "currency": "CNY", "description": "修正版补齐发票号码"}
+          ]
+        }
+      },
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "LOW", "audit_passed": true, "wait_reason": null, "tool_path": "data_replaced", "issues": [{"code": "MISSING_REQUIRED_COLUMN", "count": 1}], "report_expected": true}
+    }
+  ]
+}

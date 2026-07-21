@@ -2,7 +2,7 @@
 
 FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
 
-> 当前阶段：Phase 5B — 企业级前端真实 API 接入已完成。品牌登录、工作台、文件与版本、任务、Agent 执行轨迹、证据、人工复核、报告及审计日志均由 Java 业务服务提供数据；浏览器不绕过 RBAC 直接访问 Python Agent。README 不展示任何未经实际测试的效果指标。
+> 当前阶段：Phase 6A — 可复现评测数据集与标准答案已完成。当前固定题库包含 24 个完全合成案例、9 类场景、10 条可解析工具路径，并提供 Pydantic 契约、自动化测试和 6 工作表 Excel 审阅目录。Phase 6B 才会真实运行批量评测；README 不展示任何未经实际测试的效果指标。
 
 ## 项目目标
 
@@ -126,9 +126,16 @@ Agent Run 会把上传文件保存为不可覆盖的内容寻址副本，LangGra
 
 Java发起Agent执行时，会在同一数据库事务中写入`agent_executions`和`integration_outbox`。后台发布器把版本化请求事件发送到RabbitMQ；Python使用内部服务令牌从Java下载指定的不可变文件版本，校验SHA-256后运行LangGraph，并把结果事件发回Java。Java使用`integration_inbox`去重结果消息。高风险复核决定和恢复命令同样在一个 Java 事务中写入`human_reviews`与Outbox；Python从原 checkpoint 继续，最终报告按版本写入`audit_reports`与`audit_report_evidence`。消息采用至少一次投递语义，双方通过稳定消息ID实现幂等，而不是声称无法保证的绝对“只投递一次”。
 
-完全合成的四场景测试工作簿位于：
+完全合成的基础开发样例工作簿位于：
 
 - [`data/synthetic/synthetic_expense_audit_cases.xlsx`](data/synthetic/synthetic_expense_audit_cases.xlsx)
+
+Phase 6A 固定评测题库位于：
+
+- 机器可读标准答案：[`data/evaluation/dataset-v1.json`](data/evaluation/dataset-v1.json)
+- 人类可读审阅目录：[`data/evaluation/finagent-evaluation-dataset-v1.xlsx`](data/evaluation/finagent-evaluation-dataset-v1.xlsx)
+
+评测题库使用固定种子 `20260721`，包含正常文件、字段缺失、格式错误、重复数据、异常金额、制度冲突、工具超时、数据库查询失败和高风险人工审核。业务异常与执行错误分别建模，故障由下一阶段 evaluator 在工具边界注入，不通过伪造 Excel 内容实现。题库只是评测输入和标准答案，不是效果指标。
 
 ## 分服务验证
 
@@ -149,7 +156,9 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe --cov=app
 ```
 
-当前实际全量结果：Java `64 tests` 全部通过；Python `26 passed`，应用代码覆盖率 `89%`；Ruff和Docker Compose配置校验通过。真实MySQL/RabbitMQ高风险联调已完成：8个工具全部成功，任务经过人工暂停与恢复后到达`COMPLETED/REPORT_GENERATED`，报告版本和5条证据成功落库，两个消息队列最终均为0。应用镜像构建仍未重新完成，因此不记为构建成功。
+当前实际全量结果：Java `64 tests` 全部通过；Python `32 passed`；Python Ruff 和 Docker Compose 配置校验通过。此前覆盖率运行结果为应用代码 `89%`，本阶段没有重新生成覆盖率数字，因此不把旧覆盖率冒充为当前结果。真实 MySQL/RabbitMQ 高风险联调已完成：8 个工具全部成功，任务经过人工暂停与恢复后到达 `COMPLETED/REPORT_GENERATED`，报告版本和 5 条证据成功落库，两个消息队列最终均为 0。应用镜像构建仍未重新完成，因此不记为构建成功。
+
+Phase 6A 的实际验证结果：评测契约 `6 passed`；JSON 包含 24 个唯一案例并覆盖 9 类必选场景；Excel 的 4 项质量门禁均为 `PASS`；导出后重新导入确认 6 个工作表存在，公式错误扫描为 0，并完成逐表视觉检查。上述结果验证的是评测题库质量，不是 Agent 成功率或准确率。
 
 前端 Phase 5B 的实际验证结果：Vitest `9 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `177.02 kB`（gzip `64.49 kB`）、CSS `51.79 kB`（gzip `10.73 kB`）。真实 JWT 登录、路由守卫、3 条任务、3 个文件/4 个不可变版本、13 条审计日志、8 条工具轨迹、5 条证据和持久化报告均完成浏览器联调，控制台无 warning/error。页面展示的任务数量、金额和工具耗时来自本次真实运行数据，但仍不是 Phase 6 专项评测指标。
 
@@ -169,7 +178,7 @@ npm test
 npm run build
 ```
 
-前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。下一步进入 Phase 6：专项评测、Docker 完整部署复验、演示材料与公开发布整理。
+前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。下一步进入 Phase 6B：批量运行 24 个案例，保存原始结果并从真实执行数据计算专项指标；之后完成 Docker 完整部署复验、演示材料与公开发布整理。
 
 ## 开发原则
 
@@ -200,3 +209,5 @@ npm run build
 - [前端体验设计](docs/design/frontend-experience.md)
 - [前端高保真静态体验开发记录](docs/development-log/2026-07-21-phase-5-frontend-showcase.md)
 - [前端真实 API 接入与联调开发记录](docs/development-log/2026-07-21-phase-5-api-integration.md)
+- [专项评测数据集 v1](docs/design/evaluation-dataset-v1.md)
+- [可复现评测数据集开发记录](docs/development-log/2026-07-21-phase-6a-evaluation-dataset.md)
