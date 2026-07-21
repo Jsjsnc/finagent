@@ -8,6 +8,7 @@ import {
   Files,
   LayoutDashboard,
   ListChecks,
+  LogOut,
   Menu,
   ScrollText,
   Search,
@@ -15,20 +16,27 @@ import {
   ShieldCheck,
   X,
 } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import BrandMark from '../components/BrandMark.vue'
+import { taskApi } from '../api'
+import type { AuditTaskSummaryDto } from '../api/types'
+import { authStore } from '../stores/auth'
 
 const route = useRoute()
+const router = useRouter()
 const mobileOpen = ref(false)
+const rawTasks = ref<AuditTaskSummaryDto[]>([])
+const reviewCount = computed(() => rawTasks.value.filter((task) => task.currentState === 'WAITING_FOR_HUMAN').length)
 
-const navItems = [
+const navItems = computed(() => [
   { label: '审核工作台', path: '/', icon: LayoutDashboard },
-  { label: '审核任务', path: '/tasks', icon: ListChecks, badge: '2' },
+  { label: '审核任务', path: '/tasks', icon: ListChecks, badge: reviewCount.value ? String(reviewCount.value) : undefined },
   { label: '财务文件', path: '/files', icon: Files },
   { label: '审计日志', path: '/logs', icon: ScrollText },
-]
+])
 
 const pageTitle = computed(() => {
   const names: Record<string, string> = {
@@ -45,6 +53,19 @@ const isActive = (path: string) => {
   if (path === '/') return route.path === '/'
   return route.path.startsWith(path)
 }
+
+const logout = async () => {
+  authStore.logout()
+  await router.push('/login')
+}
+
+onMounted(async () => {
+  try {
+    rawTasks.value = await taskApi.list()
+  } catch {
+    rawTasks.value = []
+  }
+})
 </script>
 
 <template>
@@ -87,19 +108,19 @@ const isActive = (path: string) => {
           <span><Bot :size="18" /></span>
           <i></i>
         </div>
-        <strong>Agent 服务在线</strong>
-        <p>LangGraph 工作流运行正常</p>
-        <div><span>队列延迟</span><b>42 ms</b></div>
+        <strong>平台会话已验证</strong>
+        <p>JWT 身份与 RBAC 权限已载入</p>
+        <div><span>组织</span><b>#{{ authStore.user.value?.organizationId ?? '—' }}</b></div>
       </div>
 
-      <div class="sidebar-user">
-        <span class="avatar">陈</span>
+      <button class="sidebar-user sidebar-user--button" @click="logout">
+        <span class="avatar">{{ authStore.user.value?.displayName?.slice(0, 1) ?? 'U' }}</span>
         <div>
-          <strong>陈思远</strong>
-          <small>财务审核员</small>
+          <strong>{{ authStore.user.value?.displayName ?? '当前用户' }}</strong>
+          <small>{{ authStore.user.value?.roles?.join(' · ') || '已认证用户' }}</small>
         </div>
-        <ChevronDown :size="16" />
-      </div>
+        <LogOut :size="16" />
+      </button>
     </aside>
 
     <section class="workspace">

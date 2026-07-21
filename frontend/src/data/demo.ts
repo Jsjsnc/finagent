@@ -9,6 +9,7 @@ export const stateLabels: Record<AuditState, string> = {
   WAITING_FOR_HUMAN: '等待复核',
   REPORT_GENERATED: '报告已生成',
   COMPLETED: '已完成',
+  CANCELLED: '已取消',
   FAILED: '执行失败',
 }
 

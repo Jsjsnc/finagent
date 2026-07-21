@@ -82,6 +82,7 @@ services:
       AGENT_RESULT_ROUTING_KEY: ${AGENT_RESULT_ROUTING_KEY:-audit.agent.result.v1}
       OUTBOX_POLL_INTERVAL_MS: ${OUTBOX_POLL_INTERVAL_MS:-1000}
       OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-10}
+      AGENT_SERVICE_BASE_URL: http://agent-service:8000
     volumes:
       - java-file-storage:/app/storage/files
     ports:

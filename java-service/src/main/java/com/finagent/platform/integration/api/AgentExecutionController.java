@@ -2,6 +2,7 @@ package com.finagent.platform.integration.api;
 
 import com.finagent.platform.auth.service.AuthenticatedActor;
 import com.finagent.platform.integration.service.AgentExecutionDispatchService;
+import com.finagent.platform.integration.service.AgentToolCallQueryService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,9 +22,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class AgentExecutionController {
 
     private final AgentExecutionDispatchService service;
+    private final AgentToolCallQueryService toolCallQueryService;
 
-    public AgentExecutionController(AgentExecutionDispatchService service) {
+    public AgentExecutionController(
+            AgentExecutionDispatchService service,
+            AgentToolCallQueryService toolCallQueryService) {
         this.service = service;
+        this.toolCallQueryService = toolCallQueryService;
     }
 
     @PostMapping
@@ -48,5 +53,15 @@ public class AgentExecutionController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long taskId) {
         return service.get(AuthenticatedActor.from(jwt), taskId);
+    }
+
+    @GetMapping("/tool-calls")
+    @PreAuthorize("hasAuthority('audit:read')")
+    public AgentToolCallListResponse listToolCalls(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long taskId) {
+        return toolCallQueryService.list(
+                AuthenticatedActor.from(jwt),
+                taskId);
     }
 }

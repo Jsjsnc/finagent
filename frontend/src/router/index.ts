@@ -7,15 +7,17 @@ import FilesView from '../views/FilesView.vue'
 import LoginView from '../views/LoginView.vue'
 import TaskDetailView from '../views/TaskDetailView.vue'
 import TasksView from '../views/TasksView.vue'
+import { authStore } from '../stores/auth'
 
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior: () => ({ top: 0 }),
   routes: [
-    { path: '/login', name: 'login', component: LoginView },
+    { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
     {
       path: '/',
       component: ConsoleLayout,
+      meta: { requiresAuth: true },
       children: [
         { path: '', name: 'dashboard', component: DashboardView },
         { path: 'tasks', name: 'tasks', component: TasksView },
@@ -26,6 +28,21 @@ const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.beforeEach(async (to) => {
+  await authStore.ensureSession()
+  const isPublic = to.matched.some((record) => record.meta.public)
+  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
+
+  if (isPublic && authStore.isAuthenticated.value) {
+    const redirect = typeof to.query.redirect === 'string' ? to.query.redirect : '/'
+    return redirect
+  }
+  if (requiresAuth && !authStore.isAuthenticated.value) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  return true
 })
 
 export default router

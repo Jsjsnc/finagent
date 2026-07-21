@@ -9,6 +9,7 @@ export type AuditState =
   | 'WAITING_FOR_HUMAN'
   | 'REPORT_GENERATED'
   | 'COMPLETED'
+  | 'CANCELLED'
   | 'FAILED'
 
 export interface AuditTask {
@@ -20,8 +21,8 @@ export interface AuditTask {
   department: string
   period: string
   state: AuditState
-  risk: RiskLevel
-  anomalyCount: number
+  risk: RiskLevel | null
+  anomalyCount: number | null
   amount: string
   owner: string
   updatedAt: string
@@ -32,7 +33,7 @@ export interface ToolRun {
   name: string
   label: string
   description: string
-  status: 'SUCCESS' | 'RUNNING' | 'WAITING' | 'SKIPPED'
+  status: 'SUCCESS' | 'FAILED' | 'RUNNING' | 'WAITING' | 'SKIPPED'
   duration: string
   result: string
   input?: string

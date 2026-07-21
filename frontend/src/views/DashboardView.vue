@@ -8,24 +8,58 @@ import {
   Clock3,
   FileUp,
   ListChecks,
+  LoaderCircle,
   Plus,
   ShieldAlert,
   Sparkles,
 } from '@lucide/vue'
+import { computed, onMounted, ref } from 'vue'
 
+import { taskApi } from '../api'
+import { ApiClientError } from '../api/http'
+import type { AuditTaskSummaryDto } from '../api/types'
 import MetricCard from '../components/MetricCard.vue'
 import PageHeader from '../components/PageHeader.vue'
 import RiskBadge from '../components/RiskBadge.vue'
 import TaskTable from '../components/TaskTable.vue'
-import { tasks } from '../data/demo'
+import { stateLabels } from '../data/demo'
+import { authStore } from '../stores/auth'
+import { toAuditTask } from '../utils/presentation'
+
+const loading = ref(true)
+const errorMessage = ref('')
+const rawTasks = ref<AuditTaskSummaryDto[]>([])
+const tasks = computed(() => rawTasks.value.map((task) => toAuditTask(task)))
+const completedCount = computed(() => tasks.value.filter((task) => task.state === 'COMPLETED').length)
+const reviewCount = computed(() => tasks.value.filter((task) => task.state === 'WAITING_FOR_HUMAN').length)
+const runningCount = computed(() => tasks.value.filter((task) => !['COMPLETED', 'FAILED', 'CANCELLED', 'WAITING_FOR_HUMAN'].includes(task.state)).length)
+const failedCount = computed(() => tasks.value.filter((task) => task.state === 'FAILED').length)
+const highRiskCount = computed(() => tasks.value.filter((task) => task.risk === 'HIGH').length)
+const completionRate = computed(() => tasks.value.length ? (completedCount.value / tasks.value.length) * 100 : 0)
+const focusTask = computed(() => tasks.value.find((task) => task.state === 'WAITING_FOR_HUMAN') || tasks.value[0])
+const dateLabel = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
+
+async function loadDashboard() {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    rawTasks.value = await taskApi.list()
+  } catch (error) {
+    errorMessage.value = error instanceof ApiClientError ? error.message : '工作台数据加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadDashboard)
 </script>
 
 <template>
   <div class="page dashboard-page">
     <PageHeader
-      eyebrow="Monday · July 21"
-      title="下午好，陈思远"
-      description="这里是今日财务审核概览，2 项任务需要你的关注。"
+      :eyebrow="dateLabel"
+      :title="`你好，${authStore.user.value?.displayName ?? '审核员'}`"
+      :description="`这里展示当前组织的真实审核任务，${reviewCount} 项需要人工关注。`"
     >
       <template #actions>
         <RouterLink to="/files" class="button button--secondary"><FileUp :size="17" />上传文件</RouterLink>
@@ -34,39 +68,34 @@ import { tasks } from '../data/demo'
     </PageHeader>
 
     <section class="metric-grid">
-      <MetricCard label="本月审核任务" value="38" detail="已完成 31 项" trend="+12.5%" :icon="ListChecks" tone="teal" />
-      <MetricCard label="待人工复核" value="02" detail="1 项已等待超过 2 小时" :icon="Clock3" tone="amber" />
-      <MetricCard label="识别异常" value="47" detail="高风险异常 9 项" trend="+6.8%" :icon="ShieldAlert" tone="blue" />
-      <MetricCard label="自动完成率" value="81.6%" detail="较上月提升 4.2%" trend="↑ 4.2%" :icon="Activity" tone="slate" />
+      <MetricCard label="审核任务总数" :value="String(tasks.length)" :detail="`已完成 ${completedCount} 项`" :icon="ListChecks" tone="teal" />
+      <MetricCard label="待人工复核" :value="String(reviewCount).padStart(2, '0')" detail="高风险任务必须由人工决定" :icon="Clock3" tone="amber" />
+      <MetricCard label="高风险任务" :value="String(highRiskCount)" detail="来自 Agent 实际风险判定" :icon="ShieldAlert" tone="blue" />
+      <MetricCard label="任务完成率" :value="`${completionRate.toFixed(1)}%`" detail="按当前组织全部任务计算" :icon="Activity" tone="slate" />
     </section>
 
-    <section class="dashboard-focus-grid">
+    <div v-if="loading" class="content-state dashboard-state"><LoaderCircle class="spin" :size="22" />正在加载工作台…</div>
+    <div v-else-if="errorMessage" class="content-state content-state--error dashboard-state"><span>{{ errorMessage }}</span><button class="text-button" @click="loadDashboard">重新加载</button></div>
+
+    <section v-if="!loading && !errorMessage && focusTask" class="dashboard-focus-grid">
       <article class="review-focus-card">
         <div class="review-focus-card__glow"></div>
         <div class="review-focus-card__head">
-          <span class="ai-kicker"><Sparkles :size="15" /> HUMAN IN THE LOOP</span>
-          <RiskBadge level="HIGH" dot />
+          <span class="ai-kicker"><Sparkles :size="15" />{{ focusTask.state === 'WAITING_FOR_HUMAN' ? 'HUMAN IN THE LOOP' : 'LATEST AUDIT TASK' }}</span>
+          <RiskBadge :level="focusTask.risk" dot />
         </div>
         <div class="review-focus-card__body">
-          <p>需要人工复核</p>
-          <h2>华东区 6 月费用报销专项审核</h2>
+          <p>{{ focusTask.state === 'WAITING_FOR_HUMAN' ? '需要人工复核' : '最近更新任务' }}</p>
+          <h2>{{ focusTask.name }}</h2>
           <div class="focus-stats">
-            <div><span>涉及金额</span><strong>¥ 1,284,630.50</strong></div>
-            <div><span>异常项目</span><strong>7 项</strong></div>
-            <div><span>Agent 进度</span><strong>7 / 8 工具</strong></div>
+            <div><span>源文件</span><strong>{{ focusTask.fileName }}</strong></div>
+            <div><span>风险等级</span><strong>{{ focusTask.risk ? `${focusTask.risk}` : '待判定' }}</strong></div>
+            <div><span>业务进度</span><strong>{{ focusTask.progress }}%</strong></div>
           </div>
         </div>
         <div class="review-focus-card__footer">
-          <div class="focus-path">
-            <span class="focus-path__done"><CircleCheckBig :size="15" /></span>
-            <i></i>
-            <span class="focus-path__done"><CircleCheckBig :size="15" /></span>
-            <i></i>
-            <span class="focus-path__active">人工复核</span>
-            <i></i>
-            <span>生成报告</span>
-          </div>
-          <RouterLink to="/tasks/3" class="button button--light">进入复核 <ArrowRight :size="17" /></RouterLink>
+          <div class="focus-path"><span class="focus-path__active">当前状态 · {{ stateLabels[focusTask.state] }}</span><i></i><span>版本 v{{ focusTask.fileVersion }}</span></div>
+          <RouterLink :to="`/tasks/${focusTask.id}`" class="button button--light">查看任务 <ArrowRight :size="17" /></RouterLink>
         </div>
       </article>
 
@@ -76,29 +105,30 @@ import { tasks } from '../data/demo'
           <button class="text-button">近 30 天 <ChevronRight :size="15" /></button>
         </div>
         <div class="donut-layout">
-          <div class="donut" aria-label="审核完成率 81.6%">
-            <div><strong>81.6%</strong><span>自动完成率</span></div>
+          <div class="donut" :style="{ background: `conic-gradient(var(--teal-500) 0 ${completionRate}%, #dfe5e9 ${completionRate}% 100%)` }" :aria-label="`任务完成率 ${completionRate.toFixed(1)}%`">
+            <div><strong>{{ completionRate.toFixed(1) }}%</strong><span>任务完成率</span></div>
           </div>
           <div class="donut-legend">
-            <div><i class="legend-dot legend-dot--teal"></i><span>已完成</span><strong>31</strong></div>
-            <div><i class="legend-dot legend-dot--amber"></i><span>待复核</span><strong>2</strong></div>
-            <div><i class="legend-dot legend-dot--blue"></i><span>执行中</span><strong>4</strong></div>
-            <div><i class="legend-dot legend-dot--gray"></i><span>失败</span><strong>1</strong></div>
+            <div><i class="legend-dot legend-dot--teal"></i><span>已完成</span><strong>{{ completedCount }}</strong></div>
+            <div><i class="legend-dot legend-dot--amber"></i><span>待复核</span><strong>{{ reviewCount }}</strong></div>
+            <div><i class="legend-dot legend-dot--blue"></i><span>执行中</span><strong>{{ runningCount }}</strong></div>
+            <div><i class="legend-dot legend-dot--gray"></i><span>失败</span><strong>{{ failedCount }}</strong></div>
           </div>
         </div>
         <div class="agent-note">
           <span><Bot :size="17" /></span>
-          <p><strong>Agent 洞察</strong> 本月自动完成率较上月提升，主要来自低风险任务直通策略。</p>
+          <p><strong>数据说明</strong> 当前统计直接来自 Java 业务服务，不包含预设完成率或模拟增长指标。</p>
         </div>
       </article>
     </section>
 
-    <section class="panel recent-tasks-panel">
+    <section v-if="!loading && !errorMessage" class="panel recent-tasks-panel">
       <div class="panel__header panel__header--table">
         <div><p class="panel-kicker">RECENT ACTIVITY</p><h3>最近审核任务</h3></div>
         <RouterLink to="/tasks" class="text-button">查看全部 <ArrowRight :size="16" /></RouterLink>
       </div>
-      <TaskTable :tasks="tasks.slice(0, 5)" compact />
+      <TaskTable v-if="tasks.length" :tasks="tasks.slice(0, 5)" compact />
+      <div v-else class="content-state">暂无审核任务，请先上传文件并创建任务</div>
     </section>
   </div>
 </template>

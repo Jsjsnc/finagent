@@ -14,6 +14,7 @@ import com.finagent.platform.config.SecurityConfig;
 import com.finagent.platform.integration.messaging.AgentExecutionStage;
 import com.finagent.platform.integration.messaging.AgentExecutionStatus;
 import com.finagent.platform.integration.service.AgentExecutionDispatchService;
+import com.finagent.platform.integration.service.AgentToolCallQueryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -32,6 +33,9 @@ class AgentExecutionControllerTest {
 
     @MockitoBean
     private AgentExecutionDispatchService service;
+
+    @MockitoBean
+    private AgentToolCallQueryService toolCallQueryService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;

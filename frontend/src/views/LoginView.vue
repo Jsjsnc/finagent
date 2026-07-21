@@ -1,19 +1,32 @@
 <script setup lang="ts">
 import { ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, ShieldCheck, Sparkles, UserRound } from '@lucide/vue'
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
+import { ApiClientError } from '../api/http'
 import BrandMark from '../components/BrandMark.vue'
+import { authStore } from '../stores/auth'
 
+const route = useRoute()
 const router = useRouter()
 const showPassword = ref(false)
-const loading = ref(false)
 const username = ref('admin')
 const password = ref('')
+const errorMessage = ref('')
 
-const login = () => {
-  loading.value = true
-  window.setTimeout(() => router.push('/'), 450)
+const login = async () => {
+  errorMessage.value = ''
+  if (!username.value.trim() || !password.value) {
+    errorMessage.value = '请输入用户名和密码'
+    return
+  }
+  try {
+    await authStore.login(username.value.trim(), password.value)
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    await router.push(redirect)
+  } catch (error) {
+    errorMessage.value = error instanceof ApiClientError ? error.message : '无法连接业务服务，请确认 Java 服务已启动'
+  }
 }
 </script>
 
@@ -45,8 +58,9 @@ const login = () => {
         <form @submit.prevent="login">
           <label><span>用户名</span><div class="auth-input"><UserRound :size="18" /><input v-model="username" autocomplete="username" /></div></label>
           <label><span>密码</span><div class="auth-input"><LockKeyhole :size="18" /><input v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" /><button type="button" @click="showPassword = !showPassword"><EyeOff v-if="showPassword" :size="18" /><Eye v-else :size="18" /></button></div></label>
-          <div class="login-options"><label><input type="checkbox" checked />保持登录</label><a href="#">忘记密码？</a></div>
-          <button class="login-submit" :class="{ loading }" type="submit"><span>{{ loading ? '正在验证身份…' : '安全登录' }}</span><ArrowRight v-if="!loading" :size="18" /></button>
+          <div class="login-options"><label><input type="checkbox" checked disabled />仅在本次会话保持登录</label><span>JWT + RBAC</span></div>
+          <p v-if="errorMessage" class="login-error" role="alert">{{ errorMessage }}</p>
+          <button class="login-submit" :class="{ loading: authStore.state.loading }" type="submit" :disabled="authStore.state.loading"><span>{{ authStore.state.loading ? '正在验证身份…' : '安全登录' }}</span><ArrowRight v-if="!authStore.state.loading" :size="18" /></button>
         </form>
         <div class="demo-account"><ShieldCheck :size="17" /><p><strong>本地演示环境</strong>用户名默认为 admin，密码请使用未提交的本地环境配置。</p></div>
         <p class="login-security">受 JWT、RBAC 与组织级数据隔离保护</p>

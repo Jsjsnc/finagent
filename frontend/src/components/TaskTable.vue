@@ -33,8 +33,8 @@ defineProps<{ tasks: AuditTask[]; compact?: boolean }>()
           <td><RiskBadge :level="task.risk" dot /></td>
           <td><StateBadge :state="task.state" /></td>
           <td>
-            <strong :class="{ 'text-danger': task.anomalyCount > 4 }">{{ task.anomalyCount }}</strong>
-            <span class="muted"> 项</span>
+            <strong :class="{ 'text-danger': (task.anomalyCount ?? 0) > 4 }">{{ task.anomalyCount ?? '—' }}</strong>
+            <span v-if="task.anomalyCount !== null" class="muted"> 项</span>
           </td>
           <td><span class="table-person">{{ task.owner.slice(0, 1) }}</span>{{ task.owner }}</td>
           <td class="muted">{{ task.updatedAt }}</td>

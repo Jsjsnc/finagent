@@ -2,7 +2,7 @@
 
 FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
 
-> 当前阶段：Phase 5A — 企业级前端静态体验已完成，包含品牌登录页、审核工作台、任务列表、核心任务详情、Agent 工具轨迹、异常证据、人工复核、报告预览、文件版本和审计日志。页面目前使用明确标注的演示数据，尚未接入 Java API；README 不展示任何未经实际测试的效果指标。
+> 当前阶段：Phase 5B — 企业级前端真实 API 接入已完成。品牌登录、工作台、文件与版本、任务、Agent 执行轨迹、证据、人工复核、报告及审计日志均由 Java 业务服务提供数据；浏览器不绕过 RBAC 直接访问 Python Agent。README 不展示任何未经实际测试的效果指标。
 
 ## 项目目标
 
@@ -53,6 +53,7 @@ finagent/
 - Java 操作日志：`GET http://localhost:8080/api/v1/operation-logs`
 - Java 发起 Agent 执行：`POST http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution`
 - Java 查询 Agent 执行：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution`
+- Java 查询 Agent 工具轨迹：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution/tool-calls`
 - Java 提交人工复核：`POST http://localhost:8080/api/v1/audit-tasks/{taskId}/human-reviews`
 - Java 查询最新报告：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/reports/latest`
 - Java Swagger：`http://localhost:8080/swagger-ui.html`
@@ -115,7 +116,7 @@ UPLOADED -> PARSED -> VALIDATED -> ANALYZED
          -> POLICY_CHECKED -> REPORT_GENERATED -> COMPLETED
 ```
 
-需要补充数据或高风险复核时可以进入 `WAITING_FOR_HUMAN`；不可恢复错误和主动终止分别进入 `FAILED`、`CANCELLED`。
+高风险真实分支为 `ANALYZED → WAITING_FOR_HUMAN → POLICY_CHECKED → REPORT_GENERATED → COMPLETED`。前端状态机以持久化状态历史为准，不使用固定数组伪造执行顺序。需要补充数据时同样可以进入 `WAITING_FOR_HUMAN`；不可恢复错误和主动终止分别进入 `FAILED`、`CANCELLED`。
 
 Python 数据工具当前只接受 `.xlsx`，单文件默认上限 10 MiB、单工作表默认上限 20,000 行。中文和英文表头会映射为稳定的内部字段；所有清洗在内存副本上完成，并保留原文件 SHA-256、来源行号和逐项变更记录。组合预览在结构校验失败时停止，不会继续执行清洗和异常检测。
 
@@ -148,9 +149,9 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe --cov=app
 ```
 
-当前实际全量结果：Java `62 tests` 全部通过；Python `26 passed`，应用代码覆盖率 `89%`；Ruff和Docker Compose配置校验通过。真实MySQL/RabbitMQ高风险联调已完成：8个工具全部成功，任务经过人工暂停与恢复后到达`COMPLETED/REPORT_GENERATED`，报告版本和5条证据成功落库，两个消息队列最终均为0。应用镜像构建仍未重新完成，因此不记为构建成功。
+当前实际全量结果：Java `64 tests` 全部通过；Python `26 passed`，应用代码覆盖率 `89%`；Ruff和Docker Compose配置校验通过。真实MySQL/RabbitMQ高风险联调已完成：8个工具全部成功，任务经过人工暂停与恢复后到达`COMPLETED/REPORT_GENERATED`，报告版本和5条证据成功落库，两个消息队列最终均为0。应用镜像构建仍未重新完成，因此不记为构建成功。
 
-前端 Phase 5A 的实际验证结果：Vitest `2 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `160.39 kB`（gzip `59.62 kB`）、CSS `47.49 kB`（gzip `9.95 kB`）。工作台、任务详情、人工复核弹窗与品牌登录页已在 `1440 × 900` 视口完成浏览器视觉验收，控制台无 warning/error。页面中的任务数量、耗时、金额和完成率属于界面演示数据，不是项目评测指标。
+前端 Phase 5B 的实际验证结果：Vitest `9 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `177.02 kB`（gzip `64.49 kB`）、CSS `51.79 kB`（gzip `10.73 kB`）。真实 JWT 登录、路由守卫、3 条任务、3 个文件/4 个不可变版本、13 条审计日志、8 条工具轨迹、5 条证据和持久化报告均完成浏览器联调，控制台无 warning/error。页面展示的任务数量、金额和工具耗时来自本次真实运行数据，但仍不是 Phase 6 专项评测指标。
 
 真实高风险联调可在服务启动后复现：
 
@@ -168,7 +169,7 @@ npm test
 npm run build
 ```
 
-当前前端使用静态演示数据验证信息架构和视觉层级。下一步 Phase 5B 会增加统一 HTTP 客户端、JWT 会话、路由守卫和错误状态，并依次接入登录、文件、任务、Agent 执行、人工复核、报告及日志 API。
+前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。下一步进入 Phase 6：专项评测、Docker 完整部署复验、演示材料与公开发布整理。
 
 ## 开发原则
 
@@ -198,3 +199,4 @@ npm run build
 - [制度检索、报告和人工恢复开发记录](docs/development-log/2026-07-20-phase-4-human-review-and-report.md)
 - [前端体验设计](docs/design/frontend-experience.md)
 - [前端高保真静态体验开发记录](docs/development-log/2026-07-21-phase-5-frontend-showcase.md)
+- [前端真实 API 接入与联调开发记录](docs/development-log/2026-07-21-phase-5-api-integration.md)
