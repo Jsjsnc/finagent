@@ -1,0 +1,14 @@
+FinAgent Public Repository Notice
+
+1. All committed business documents, financial records, policies, and
+   evaluation cases are public examples or synthetic data. They do not contain
+   internship-company data, real enterprise records, or personal financial
+   information.
+2. Evaluation percentages apply only to the committed, fixed synthetic
+   regression dataset and deterministic mock provider. They are not claims of
+   accuracy on unknown enterprise data or real large-language-model quality.
+3. The repository may be reviewed and run for personal learning under LICENSE.
+   It may not be presented as another person's employment, academic, or
+   competition project.
+4. Before public release, the repository owner should confirm that the
+   copyright name in LICENSE matches the desired public identity.

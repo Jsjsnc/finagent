@@ -2,7 +2,7 @@
 
 FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
 
-> 当前阶段：Phase 6C — Compose 配置、独立基础设施和宿主机全链路部署验收已完成；完整应用镜像构建仍受 Docker Hub TLS 握手超时阻塞，未把它记为成功。评测器已保存 24 条案例、139 条工具调用及 139 条参数检查原始记录，所有指标均来自实际运行。
+> 当前阶段：Phase 6D — 公开展示截图、ER 图、演示脚本、证据摘要和仓库许可已完成。发布前主要待办是确认公开作者名、本人录制演示视频，以及 Docker Hub 网络恢复后的完整应用镜像复验。评测器已保存 24 条案例、139 条工具调用及 139 条参数检查原始记录，所有指标均来自实际运行。
 
 ## 项目目标
 
@@ -11,6 +11,16 @@ FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent �
 - 通过 HTTP 与 RabbitMQ 完成 Java、Python 服务协作。
 - 使用合成数据评测工具选择、异常识别、失败恢复和人工介入效果。
 - 提供可运行、可测试、可部署、可公开展示的完整求职作品。
+
+## 界面预览
+
+以下页面来自本地真实 JWT 会话、Java API、MySQL 业务数据和 Python Agent checkpoint，不是静态设计稿。
+
+![FinAgent 审核工作台](docs/assets/screenshots/01-dashboard.png)
+
+| Agent 真实工具轨迹 | 版本化审核报告 |
+| --- | --- |
+| [查看截图](docs/assets/screenshots/02-agent-trace.png) | [查看截图](docs/assets/screenshots/03-audit-report.png) |
 
 ## 计划技术栈
 
@@ -202,7 +212,7 @@ npm test
 npm run build
 ```
 
-前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。下一步先在 Docker Hub 网络恢复后补齐 Phase 6C 的完整应用镜像构建与全容器 smoke test，再进入 Phase 6D 演示材料和公开发布整理。
+前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。展示材料已经整理完成；发布前按清单补齐全容器 smoke test、本人演示视频和 GitHub 页面复核。
 
 ## 开发原则
 
@@ -239,3 +249,12 @@ npm run build
 - [批量评测执行器开发记录](docs/development-log/2026-07-21-phase-6b-evaluation-runner.md)
 - [Docker Compose 部署与验收](docs/deployment/docker-compose.md)
 - [部署验收开发记录](docs/development-log/2026-07-21-phase-6c-deployment-verification.md)
+- [数据库 ER 设计](docs/architecture/database-er.md)
+- [演示视频脚本](docs/demo/video-script.md)
+- [求职作品证据摘要](docs/release/portfolio-evidence.md)
+- [公开发布清单](docs/release/github-release-checklist.md)
+- [公开展示收尾开发记录](docs/development-log/2026-07-21-phase-6d-public-showcase.md)
+
+## 使用许可
+
+本仓库采用自定义 source-available 许可，仅允许个人学习、审阅和非商业本地运行。未经书面许可，不得用于商业用途，不得将本项目或其衍生版本作为他人的求职作品、课程作业、毕业设计或学术成果提交。详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
