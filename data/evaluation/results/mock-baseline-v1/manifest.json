@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "evaluation_id": "finagent-expense-audit-eval-v1-mock-20260721T101705Z",
+  "dataset_id": "finagent-expense-audit-eval-v1",
+  "dataset_version": "1.0.0",
+  "files": {
+    "summary.json": {
+      "sha256": "dda9731e5c9d3decfb709d0aee3c80daab0e2f1c742f9c741b13c765ceb88752",
+      "bytes": 1855,
+      "records": 1
+    },
+    "cases.jsonl": {
+      "sha256": "10f3d2df0bded126fc426e4caba8f0a3eb011e3b6349cbc820671ea3b23e3b2a",
+      "bytes": 35075,
+      "records": 24
+    },
+    "tool-calls.jsonl": {
+      "sha256": "02d68855790db9031a14e843d7de85decf427b74ba66dc49103fa243698b27a9",
+      "bytes": 168252,
+      "records": 139
+    },
+    "parameter-checks.jsonl": {
+      "sha256": "bffb7d71ec373dc7f4d2d9a93e03b46a2ee6eb2659fe74e6c35344f2de1aa738",
+      "bytes": 28268,
+      "records": 139
+    }
+  }
+}

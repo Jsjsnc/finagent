@@ -151,9 +151,9 @@ cd agent-service
 
 契约测试验证固定身份、24 个案例、9 类场景、真实工具白名单、重试语义、合成数据标识以及错误数据拒绝能力。
 
-## Phase 6B 使用方式
+## Phase 6B 执行方式
 
-下一阶段 evaluator 将：
+当前 evaluator 已实现以下流程：
 
 1. 加载并校验 JSON。
 2. 为每个案例在内存中生成 `.xlsx` 输入，不覆盖任何已有文件。
@@ -162,4 +162,12 @@ cd agent-service
 5. 保存每个 Run 的状态、工具轨迹、业务异常、报告、耗时和模型用量原始记录。
 6. 从原始记录计算端到端成功率、工具选择准确率、工具参数正确率、异常识别率、失败恢复率、高风险人工介入准确率、平均审核时间和模型调用成本。
 
-在真实运行完成前，上述指标没有数值。
+完整运行命令：
+
+```powershell
+cd agent-service
+.\.venv\Scripts\python.exe -m app.evaluation `
+  --output-dir ..\outputs\evaluation\local-rerun
+```
+
+首次完整 mock 基线已经运行，结果保存在 `data/evaluation/results/mock-baseline-v1/`。指标口径、实际数值和适用边界见 `docs/evaluation/mock-baseline-v1.md`。
