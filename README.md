@@ -2,7 +2,7 @@
 
 FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
 
-> 当前阶段：Phase 6A — 可复现评测数据集与标准答案已完成。当前固定题库包含 24 个完全合成案例、9 类场景、10 条可解析工具路径，并提供 Pydantic 契约、自动化测试和 6 工作表 Excel 审阅目录。Phase 6B 才会真实运行批量评测；README 不展示任何未经实际测试的效果指标。
+> 当前阶段：Phase 6C — Compose 配置、独立基础设施和宿主机全链路部署验收已完成；完整应用镜像构建仍受 Docker Hub TLS 握手超时阻塞，未把它记为成功。评测器已保存 24 条案例、139 条工具调用及 139 条参数检查原始记录，所有指标均来自实际运行。
 
 ## 项目目标
 
@@ -93,7 +93,7 @@ finagent/
 docker compose up --build
 ```
 
-MySQL、Redis和RabbitMQ容器已完成健康检查。应用镜像构建目前受本机Docker Hub DNS解析异常影响；Java、Python和前端已改用宿主机进程完成运行时冒烟测试。详细证据见开发记录。
+MySQL、Redis 和 RabbitMQ 容器已完成健康检查。2026-07-21 的应用镜像构建因本机访问 Docker Hub 时发生 TLS 握手超时而未完成；Java、Python 和前端已改用宿主机进程连接独立容器基础设施，完成等价的真实异步链路冒烟测试。详细证据见 Phase 6C 开发记录，网络恢复后仍需补做全容器验收。
 
 首次创建本地管理员时，在未提交的 `.env` 中显式配置：
 
@@ -156,9 +156,23 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe --cov=app
 ```
 
-当前实际全量结果：Java `64 tests` 全部通过；Python `32 passed`；Python Ruff 和 Docker Compose 配置校验通过。此前覆盖率运行结果为应用代码 `89%`，本阶段没有重新生成覆盖率数字，因此不把旧覆盖率冒充为当前结果。真实 MySQL/RabbitMQ 高风险联调已完成：8 个工具全部成功，任务经过人工暂停与恢复后到达 `COMPLETED/REPORT_GENERATED`，报告版本和 5 条证据成功落库，两个消息队列最终均为 0。应用镜像构建仍未重新完成，因此不记为构建成功。
+当前实际全量结果：Java `64 tests` 全部通过；Python `34 passed`；Python Ruff 和 Docker Compose 配置校验通过。此前覆盖率运行结果为应用代码 `89%`，本阶段没有重新生成覆盖率数字，因此不把旧覆盖率冒充为当前结果。真实 MySQL/RabbitMQ 高风险联调已完成：8 个工具全部成功，任务经过人工暂停与恢复后到达 `COMPLETED/REPORT_GENERATED`，报告版本和 5 条证据成功落库，两个消息队列最终均为 0。应用镜像构建仍未重新完成，因此不记为构建成功。
+
+Phase 6C 的独立部署验收使用单独 Compose 项目、端口和数据卷启动 MySQL 8.4、Redis 7.4 与 RabbitMQ 4，三项健康检查均为 healthy。前端入口、前端到 Java 代理、Java Actuator、Java OpenAPI、Python 健康接口和 Python OpenAPI 共 6 项检查均返回 HTTP 200。高风险合成文件通过 Outbox、RabbitMQ 和 LangGraph 到达 `WAITING_FOR_HUMAN`，批准后恢复至 `COMPLETED/REPORT_GENERATED`；7 个 Flyway 迁移成功，Outbox 4 条消息全部发布，Inbox 4 条消息完成去重落库，最终两条业务队列积压均为 0。结构化原始证据见 [`data/deployment/phase6c-host-smoke.json`](data/deployment/phase6c-host-smoke.json)。这次结果使用宿主机应用进程，不等同于完整应用镜像已验收。
 
 Phase 6A 的实际验证结果：评测契约 `6 passed`；JSON 包含 24 个唯一案例并覆盖 9 类必选场景；Excel 的 4 项质量门禁均为 `PASS`；导出后重新导入确认 6 个工作表存在，公式错误扫描为 0，并完成逐表视觉检查。上述结果验证的是评测题库质量，不是 Agent 成功率或准确率。
+
+Phase 6B 的首次实际 mock 基线：24/24 个案例终态匹配，24/24 条工具路径匹配，139/139 次工具参数检查通过；业务异常 TP=25、FP=0、FN=0；4/4 个故障案例达到预期结果，其中 2/2 个可恢复故障在限制内恢复；高风险人工介入 TP=10、TN=14、FP=0、FN=0。平均审核时间 387.413 ms，中位数 351.722 ms，P95 911.984 ms。外部计费模型调用 0，非计费模板叙事调用 28，模型成本为 ¥0。
+
+这些 100% 数值只表示当前确定性实现与 24 条固定合成回归标准答案一致，不代表真实企业数据准确率、未知数据泛化能力或真实大模型推理准确率。本次耗时只覆盖本地 Python Agent 工作流，不包含 Java、RabbitMQ、容器网络和外部模型延迟。原始结果和完整口径见 [`docs/evaluation/mock-baseline-v1.md`](docs/evaluation/mock-baseline-v1.md)。
+
+复现完整评测：
+
+```powershell
+cd agent-service
+.\.venv\Scripts\python.exe -m app.evaluation `
+  --output-dir ..\outputs\evaluation\local-rerun
+```
 
 前端 Phase 5B 的实际验证结果：Vitest `9 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `177.02 kB`（gzip `64.49 kB`）、CSS `51.79 kB`（gzip `10.73 kB`）。真实 JWT 登录、路由守卫、3 条任务、3 个文件/4 个不可变版本、13 条审计日志、8 条工具轨迹、5 条证据和持久化报告均完成浏览器联调，控制台无 warning/error。页面展示的任务数量、金额和工具耗时来自本次真实运行数据，但仍不是 Phase 6 专项评测指标。
 
@@ -169,6 +183,16 @@ $env:FINAGENT_E2E_PASSWORD='你的本地管理员密码'
 .\agent-service\.venv\Scripts\python.exe .\scripts\e2e_phase4.py
 ```
 
+部署级健康检查和高风险异步链路可一并复现：
+
+```powershell
+$env:FINAGENT_E2E_PASSWORD='你的本地管理员密码'
+.\agent-service\.venv\Scripts\python.exe .\scripts\deployment_smoke.py `
+  --output .\outputs\deployment\smoke.json
+```
+
+脚本不会把密码写入结果文件。宿主机启动前端且 Java 不在默认 `8080` 端口时，可通过 `VITE_DEV_PROXY_TARGET` 指定开发代理目标；生产容器仍由 Nginx 代理到 Compose 内的 `java-service:8080`。
+
 Vue 前端：
 
 ```powershell
@@ -178,7 +202,7 @@ npm test
 npm run build
 ```
 
-前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。下一步进入 Phase 6B：批量运行 24 个案例，保存原始结果并从真实执行数据计算专项指标；之后完成 Docker 完整部署复验、演示材料与公开发布整理。
+前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。下一步先在 Docker Hub 网络恢复后补齐 Phase 6C 的完整应用镜像构建与全容器 smoke test，再进入 Phase 6D 演示材料和公开发布整理。
 
 ## 开发原则
 
@@ -211,3 +235,7 @@ npm run build
 - [前端真实 API 接入与联调开发记录](docs/development-log/2026-07-21-phase-5-api-integration.md)
 - [专项评测数据集 v1](docs/design/evaluation-dataset-v1.md)
 - [可复现评测数据集开发记录](docs/development-log/2026-07-21-phase-6a-evaluation-dataset.md)
+- [Mock Baseline v1 评测报告](docs/evaluation/mock-baseline-v1.md)
+- [批量评测执行器开发记录](docs/development-log/2026-07-21-phase-6b-evaluation-runner.md)
+- [Docker Compose 部署与验收](docs/deployment/docker-compose.md)
+- [部署验收开发记录](docs/development-log/2026-07-21-phase-6c-deployment-verification.md)

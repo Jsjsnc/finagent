@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "finagent.deployment-smoke.v1",
+  "executedAt": "2026-07-21T10:45:41.580458+00:00",
+  "healthChecks": {
+    "frontend": {
+      "url": "http://127.0.0.1:25173",
+      "statusCode": 200,
+      "elapsedMs": 10.134
+    },
+    "javaViaFrontendProxy": {
+      "url": "http://127.0.0.1:25173/api/v1/health",
+      "statusCode": 200,
+      "elapsedMs": 8.524
+    },
+    "javaActuator": {
+      "url": "http://127.0.0.1:28080/actuator/health",
+      "statusCode": 200,
+      "elapsedMs": 30.858
+    },
+    "javaOpenApi": {
+      "url": "http://127.0.0.1:28080/v3/api-docs",
+      "statusCode": 200,
+      "elapsedMs": 350.273
+    },
+    "pythonAgent": {
+      "url": "http://127.0.0.1:28000/api/v1/health",
+      "statusCode": 200,
+      "elapsedMs": 3.221
+    },
+    "pythonOpenApi": {
+      "url": "http://127.0.0.1:28000/openapi.json",
+      "statusCode": 200,
+      "elapsedMs": 115.255
+    }
+  },
+  "workflow": {
+    "fileVersionId": 2,
+    "auditTaskId": 2,
+    "requestMessageId": "08a6e1e2-6c0a-4a52-9c77-7b0b0d7366df",
+    "agentRunId": "08a6e1e2-6c0a-4a52-9c77-7b0b0d7366df",
+    "reviewCommandMessageId": "739db239-9d04-4fd8-899e-5926ff679fc3",
+    "executionStatus": "COMPLETED",
+    "taskState": "COMPLETED",
+    "stage": "REPORT_GENERATED",
+    "riskLevel": "HIGH",
+    "reportVersion": 1,
+    "reportSha256": "1d745579ec77527819b6bbe4cf4eec4d0a880d2d9d9992fcc53e6ed10c236c4e",
+    "evidenceCount": 6,
+    "stateHistory": [
+      "UPLOADED",
+      "PARSED",
+      "VALIDATED",
+      "ANALYZED",
+      "WAITING_FOR_HUMAN",
+      "POLICY_CHECKED",
+      "REPORT_GENERATED",
+      "COMPLETED"
+    ]
+  }
+}
