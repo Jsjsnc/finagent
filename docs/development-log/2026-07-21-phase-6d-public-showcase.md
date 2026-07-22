@@ -63,7 +63,6 @@
 
 ## 剩余人工任务
 
-1. 确认 LICENSE 中的公开作者名。
-2. 本人按脚本录制并上传演示视频。
-3. Docker Hub 网络恢复后补齐全容器验收。
-4. 在 GitHub 页面完成最终链接、Mermaid 和 Social Preview 检查。
+1. 本人按脚本录制并上传演示视频。
+2. Docker Hub 网络恢复后补齐全容器验收。
+3. 在 GitHub 页面完成最终链接、Mermaid 和 Social Preview 检查。

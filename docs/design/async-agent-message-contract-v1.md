@@ -101,10 +101,17 @@ X-Internal-Service-Token: <environment secret>
   "auditTaskId": 3,
   "organizationId": 1,
   "agentRunId": "0e3d589f-a336-43fa-9a4c-970249570254",
-  "action": "APPROVE",
+  "action": "COMPLETE_REVIEW",
   "reviewerId": 1,
   "reviewerName": "系统管理员",
-  "comment": "已核对合成凭证"
+  "comment": "已逐项核对合成报销明细",
+  "findingDecisions": [
+    {
+      "findingId": "NO_VALID_INVOICE:待审核报销明细:H3",
+      "decision": "CONFIRMED",
+      "comment": "已查看原始发票号码单元格"
+    }
+  ]
 }
 ```
 
@@ -128,7 +135,7 @@ Python `status`描述一次Run的生命周期，`stage`描述已执行到的节�
 | --- | --- |
 | `COMPLETED + REPORT_GENERATED` | 顺序记录进度，保存报告和证据，再进入`COMPLETED` |
 | `WAITING_FOR_HUMAN + VALIDATED + DATA_CORRECTION_REQUIRED` | 记录`PARSED → WAITING_FOR_HUMAN` |
-| `WAITING_FOR_HUMAN + ANALYZED + HIGH_RISK_REVIEW` | 记录`PARSED → VALIDATED → ANALYZED → WAITING_FOR_HUMAN` |
+| `WAITING_FOR_HUMAN + POLICY_CHECKED + COMPLIANCE_REVIEW_REQUIRED` | 记录`PARSED → VALIDATED → ANALYZED → POLICY_CHECKED → WAITING_FOR_HUMAN` |
 | `FAILED` | 先同步已完成stage，再进入`FAILED` |
 | `CANCELLED` | 先同步已完成stage，再进入`CANCELLED` |
 

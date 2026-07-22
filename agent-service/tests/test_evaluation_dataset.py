@@ -26,7 +26,7 @@ def test_dataset_v1_has_fixed_identity_and_complete_scenario_coverage() -> None:
     dataset = load_evaluation_dataset()
 
     assert dataset.dataset_id == "finagent-expense-audit-eval-v1"
-    assert dataset.version == "1.0.0"
+    assert dataset.version == "1.1.0"
     assert dataset.seed == 20260721
     assert dataset.synthetic is True
     assert len(dataset.cases) == 24
@@ -98,7 +98,14 @@ def test_all_identifiers_and_merchants_are_explicitly_synthetic() -> None:
             for row in source.rows:
                 for field in ("expense_id", "employee_id", "invoice_number"):
                     value = getattr(row, field)
-                    assert value is None or value.startswith("EV-")
+                    assert (
+                        value is None
+                        or value.startswith("EV-")
+                        or (
+                            field == "invoice_number"
+                            and value in {"无", "无发票", "N/A", "NA", "NONE"}
+                        )
+                    )
                 assert row.merchant is None or row.merchant.startswith("合成")
 
 

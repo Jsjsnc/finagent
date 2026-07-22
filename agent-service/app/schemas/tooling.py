@@ -18,6 +18,11 @@ class ToolIssue(BaseModel):
     row_number: int | None = None
     field: str | None = None
     value: Any = None
+    finding_id: str | None = None
+    sheet_name: str | None = None
+    cell_reference: str | None = None
+    related_rows: list[int] = Field(default_factory=list)
+    expected_value: Any = None
 
 
 class ToolError(BaseModel):
@@ -108,6 +113,7 @@ class RuleDetectionData(BaseModel):
     risk_level: Literal["LOW", "MEDIUM", "HIGH"]
     audit_passed: bool
     counts_by_code: dict[str, int]
+    manual_review_required: bool = False
 
 
 class HistoricalAuditRecord(BaseModel):
@@ -205,3 +211,18 @@ class AuditPreviewResponse(BaseModel):
     validation: ToolResult[ValidationData] | None = None
     cleaning: ToolResult[CleanedDataset] | None = None
     anomaly_detection: ToolResult[RuleDetectionData] | None = None
+
+
+class ReviewContextData(BaseModel):
+    """Read-only evidence package rendered by the human review workspace."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_name: str
+    file_sha256: str
+    parsed: ParsedDataset | None = None
+    validation_issues: list[ToolIssue] = Field(default_factory=list)
+    findings: list[ToolIssue] = Field(default_factory=list)
+    history: HistoryQueryData | None = None
+    policy: PolicyRetrievalData | None = None
+    explanation: ExplanationData | None = None

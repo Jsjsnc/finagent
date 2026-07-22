@@ -31,18 +31,17 @@ stateDiagram-v2
     CleanData --> CleanData: 可重试系统错误且未超限
     CleanData --> Failed: 重试耗尽
 
-    DetectRuleAnomalies --> GenerateExplanation: 低风险，跳过历史与制度检索
-    DetectRuleAnomalies --> QueryHistory: 中风险
-    DetectRuleAnomalies --> HighRiskReview: 高风险
+    DetectRuleAnomalies --> GenerateExplanation: 无异常，跳过历史与制度检索
+    DetectRuleAnomalies --> QueryHistory: 存在合规异常
     DetectRuleAnomalies --> DetectRuleAnomalies: 可重试系统错误且未超限
     DetectRuleAnomalies --> Failed: 重试耗尽
 
-    HighRiskReview --> QueryHistory: 人工批准
-    HighRiskReview --> Cancelled: 人工拒绝
-
     QueryHistory --> RetrievePolicy: 历史查询成功
     RetrievePolicy --> GenerateExplanation: 制度检索成功
-    GenerateExplanation --> GenerateReport: 结构化解释成功
+    GenerateExplanation --> ComplianceReview: 存在合规异常
+    GenerateExplanation --> GenerateReport: 无异常
+    ComplianceReview --> GenerateReport: 逐项复核完成
+    ComplianceReview --> Cancelled: 人工拒绝
     GenerateReport --> Completed: 报告和证据生成成功
 
     QueryHistory --> QueryHistory: 可重试系统错误且未超限
@@ -67,7 +66,7 @@ Graph State 只保存可序列化的小型状态和制品引用，禁止保存 E
 | `audit_task_id` / `organization_id` | Java 业务上下文；直接运行 Python API 时可为空 |
 | `attempts` | 各工具在整个 Run 中的累计调用次数 |
 | `retry_counts` | 当前连续可重试错误次数，成功后归零 |
-| `wait_reason` | `DATA_CORRECTION_REQUIRED` 或 `HIGH_RISK_REVIEW` |
+| `wait_reason` | `DATA_CORRECTION_REQUIRED` 或 `COMPLIANCE_REVIEW_REQUIRED` |
 | `last_error` | 结构化错误码、消息和 `retryable` 标记 |
 
 ## 持久化
@@ -87,7 +86,7 @@ SQLite 同时保存 LangGraph checkpoint 和面向 API 查询的元数据：
 - `ToolResult.success=false` 且 `error.retryable=true`：系统异常，可以有限重试。
 - `ToolResult.success=false` 且不可重试：文件损坏或输入不支持，直接失败。
 - `ToolResult.success=true` 但校验不通过：工具正常完成，进入人工补数，不重试。
-- 规则检测成功但风险为 `HIGH`：进入人工复核，不视为系统失败。
+- 规则检测成功但发现合规异常：先补齐历史与制度上下文，再进入逐项人工复核，不视为系统失败。
 
 默认 `AGENT_MAX_RETRIES=2`，表示首次调用失败后最多再执行两次。
 
@@ -99,6 +98,7 @@ SQLite 同时保存 LangGraph checkpoint 和面向 API 查询的元数据：
 | GET | `/api/v1/agent/runs/{runId}` | 查询 Run、stage、风险、尝试次数和制品引用 |
 | POST | `/api/v1/agent/runs/{runId}/resume` | 批准、拒绝或上传修正版恢复中断 |
 | GET | `/api/v1/agent/runs/{runId}/tool-calls` | 查询按顺序保存的工具调用轨迹 |
+| GET | `/api/v1/agent/runs/{runId}/review-context` | 查询原始行、异常单元格、历史和制度说明 |
 | GET | `/api/v1/agent/runs/{runId}/report` | 查询报告、摘要、SHA-256 和证据 |
 
 直接调用 Python API 时仍同步执行到终态或人工中断点。正式业务链路由 Java 创建任务，通过 RabbitMQ 异步触发；Java 提交高风险复核后发送恢复命令，Python 使用相同 `thread_id` 从 SQLite checkpoint 继续。

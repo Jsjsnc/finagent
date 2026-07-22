@@ -14,7 +14,11 @@ WorkflowStage = Literal[
     "POLICY_CHECKED",
     "REPORT_GENERATED",
 ]
-WaitReason = Literal["DATA_CORRECTION_REQUIRED", "HIGH_RISK_REVIEW"]
+WaitReason = Literal[
+    "DATA_CORRECTION_REQUIRED",
+    "HIGH_RISK_REVIEW",
+    "COMPLIANCE_REVIEW_REQUIRED",
+]
 
 
 class AgentRunError(BaseModel):
@@ -71,6 +75,6 @@ class ToolCallListResponse(BaseModel):
 class ResumeAgentRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["APPROVE", "REJECT", "REPLACE_FILE"]
+    action: Literal["APPROVE", "REJECT", "REPLACE_FILE", "COMPLETE_REVIEW"]
     reviewer: str = Field(min_length=1, max_length=100)
     comment: str | None = Field(default=None, max_length=500)

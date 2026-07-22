@@ -49,7 +49,7 @@ class MockNarrativeProvider:
         )
 
     def compose_report(self, context: dict[str, Any]) -> tuple[str, str, str]:
-        title = f"{context['file_name']} 财务审核报告"
+        title = f"{context['file_name']} 费用报销合规预审报告"
         risk_level = context["risk_level"]
         anomaly_count = context["anomaly_count"]
         summary = (
@@ -58,6 +58,8 @@ class MockNarrativeProvider:
         )
         finding_lines = context["finding_lines"] or ["- 未发现规则异常。"]
         citation_lines = context["citation_lines"] or ["- 本次低风险流程未触发制度检索。"]
+        history_lines = context.get("history_lines") or ["- 未发现影响本次判断的历史审核记录。"]
+        human_review_lines = context.get("human_review_lines") or ["- 本任务未触发人工复核。"]
         markdown = "\n".join(
             [
                 f"# {title}",
@@ -70,9 +72,17 @@ class MockNarrativeProvider:
                 "",
                 *finding_lines,
                 "",
+                "## 历史数据影响",
+                "",
+                *history_lines,
+                "",
                 "## 制度依据",
                 "",
                 *citation_lines,
+                "",
+                "## 人工复核记录",
+                "",
+                *human_review_lines,
                 "",
                 "## 审核结论",
                 "",

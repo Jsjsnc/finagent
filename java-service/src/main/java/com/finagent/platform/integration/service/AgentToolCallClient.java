@@ -1,5 +1,6 @@
 package com.finagent.platform.integration.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.finagent.platform.integration.api.AgentToolCallListResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -34,6 +35,29 @@ public class AgentToolCallClient {
                     "AGENT_TOOL_CALL_QUERY_FAILED",
                     status,
                     "无法读取 Agent 工具调用轨迹");
+        } catch (RestClientException exception) {
+            throw unavailable("Agent 服务暂时不可用", exception);
+        }
+    }
+
+    public JsonNode reviewContext(String runId) {
+        try {
+            JsonNode response = restClient.get()
+                    .uri("/api/v1/agent/runs/{runId}/review-context", runId)
+                    .retrieve()
+                    .body(JsonNode.class);
+            if (response == null) {
+                throw unavailable("Agent 服务返回空的人工复核上下文", null);
+            }
+            return response;
+        } catch (RestClientResponseException exception) {
+            HttpStatus status = exception.getStatusCode().value() == 404
+                    ? HttpStatus.NOT_FOUND
+                    : HttpStatus.BAD_GATEWAY;
+            throw new IntegrationException(
+                    "AGENT_REVIEW_CONTEXT_QUERY_FAILED",
+                    status,
+                    "无法读取 Agent 人工复核上下文");
         } catch (RestClientException exception) {
             throw unavailable("Agent 服务暂时不可用", exception);
         }

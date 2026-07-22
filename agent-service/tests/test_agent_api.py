@@ -101,3 +101,37 @@ def test_agent_resume_api_accepts_replacement_file(
     assert response.status_code == 200
     assert response.json()["status"] == "COMPLETED"
     assert response.json()["attempts"]["parse_excel"] == 2
+
+
+def test_agent_review_context_exposes_original_row_and_finding_location(
+    workbook_bytes: Callable[[list[str], list[list[object]], str], bytes],
+) -> None:
+    high_risk_row = [*NORMAL_ROW]
+    high_risk_row[6] = 15001
+
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/v1/agent/runs",
+            files={
+                "file": (
+                    "high-risk.xlsx",
+                    workbook_bytes(HEADERS, [high_risk_row]),
+                    "application/octet-stream",
+                )
+            },
+        )
+        run_id = created.json()["run_id"]
+        context = client.get(f"/api/v1/agent/runs/{run_id}/review-context")
+
+    assert created.status_code == 201
+    assert created.json()["wait_reason"] == "COMPLIANCE_REVIEW_REQUIRED"
+    assert context.status_code == 200
+    payload = context.json()
+    assert payload["parsed"]["rows"][0]["source_row"] == 2
+    assert payload["parsed"]["rows"][0]["values"]["amount"] == 15001
+    amount_findings = [item for item in payload["findings"] if item["field"] == "amount"]
+    assert amount_findings
+    assert all(item["cell_reference"] == "G2" for item in amount_findings)
+    assert all(item["finding_id"].endswith(":G2") for item in amount_findings)
+    assert payload["policy"]["citations"]
+    assert payload["explanation"]["findings"]

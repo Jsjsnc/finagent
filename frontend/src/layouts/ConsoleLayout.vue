@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   ScrollText,
+  BookOpenCheck,
   Search,
   Settings,
   ShieldCheck,
@@ -35,6 +36,7 @@ const navItems = computed(() => [
   { label: '审核工作台', path: '/', icon: LayoutDashboard },
   { label: '审核任务', path: '/tasks', icon: ListChecks, badge: reviewCount.value ? String(reviewCount.value) : undefined },
   { label: '财务文件', path: '/files', icon: Files },
+  { label: '制度中心', path: '/policies', icon: BookOpenCheck },
   { label: '审计日志', path: '/logs', icon: ScrollText },
 ])
 
@@ -45,6 +47,9 @@ const pageTitle = computed(() => {
     'task-detail': '任务详情',
     files: '财务文件',
     logs: '审计日志',
+    policies: '制度中心',
+    access: '权限管理',
+    settings: '系统设置',
   }
   return names[String(route.name)] ?? 'FinAgent'
 })
@@ -93,14 +98,14 @@ onMounted(async () => {
         </RouterLink>
 
         <p class="nav-label nav-label--second">系统</p>
-        <a class="nav-item nav-item--muted" href="#">
+        <RouterLink v-if="authStore.hasPermission('admin:user')" class="nav-item" to="/access" @click="mobileOpen = false">
           <ShieldCheck :size="19" :stroke-width="1.8" />
           <span>权限管理</span>
-        </a>
-        <a class="nav-item nav-item--muted" href="#">
+        </RouterLink>
+        <RouterLink v-if="authStore.hasPermission('setting:read')" class="nav-item" to="/settings" @click="mobileOpen = false">
           <Settings :size="19" :stroke-width="1.8" />
           <span>系统设置</span>
-        </a>
+        </RouterLink>
       </nav>
 
       <div class="agent-status-card">
@@ -127,7 +132,7 @@ onMounted(async () => {
       <header class="topbar">
         <div class="topbar__leading">
           <button class="mobile-menu" aria-label="打开导航" @click="mobileOpen = true"><Menu :size="21" /></button>
-          <span class="topbar__context">财务智能审核</span>
+          <span class="topbar__context">费用报销合规预审</span>
           <span class="topbar__divider">/</span>
           <strong>{{ pageTitle }}</strong>
         </div>

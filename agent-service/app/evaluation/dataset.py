@@ -38,8 +38,12 @@ WorkflowStage = Literal[
     "REPORT_GENERATED",
 ]
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH"]
-WaitReason = Literal["DATA_CORRECTION_REQUIRED", "HIGH_RISK_REVIEW"]
-HumanAction = Literal["APPROVE", "REJECT", "REPLACE_FILE"]
+WaitReason = Literal[
+    "DATA_CORRECTION_REQUIRED",
+    "HIGH_RISK_REVIEW",
+    "COMPLIANCE_REVIEW_REQUIRED",
+]
+HumanAction = Literal["APPROVE", "REJECT", "REPLACE_FILE", "COMPLETE_REVIEW"]
 
 REQUIRED_SCENARIOS: tuple[Scenario, ...] = (
     "normal_file",
@@ -141,8 +145,10 @@ class HumanStep(StrictModel):
             if (self.action == "REPLACE_FILE") != (self.replacement_input is not None):
                 raise ValueError("REPLACE_FILE requires replacement_input and vice versa")
         else:
-            if self.action not in {"APPROVE", "REJECT"}:
-                raise ValueError("high-risk review requires APPROVE or REJECT")
+            if self.action not in {"APPROVE", "REJECT", "COMPLETE_REVIEW"}:
+                raise ValueError(
+                    "compliance review requires COMPLETE_REVIEW, APPROVE or REJECT"
+                )
             if self.replacement_input is not None:
                 raise ValueError("high-risk review cannot replace the input file")
         if self.action is not None and not self.comment:
@@ -265,7 +271,15 @@ class EvaluationDataset(StrictModel):
             for row in source.rows:
                 for field in ("expense_id", "employee_id", "invoice_number"):
                     value = getattr(row, field)
-                    if value is not None and not value.startswith("EV-"):
+                    allowed_invoice_markers = {"无", "无发票", "N/A", "NA", "NONE"}
+                    if (
+                        value is not None
+                        and not value.startswith("EV-")
+                        and not (
+                            field == "invoice_number"
+                            and value.upper() in allowed_invoice_markers
+                        )
+                    ):
                         raise ValueError(f"{case.case_id} contains a non-synthetic {field}")
                 if row.merchant is not None and not row.merchant.startswith("合成"):
                     raise ValueError(f"{case.case_id} contains a non-synthetic merchant")
@@ -278,10 +292,18 @@ class EvaluationDataset(StrictModel):
         if expected.final_status == "CANCELLED":
             if human is None or human.action != "REJECT":
                 raise ValueError(f"{case.case_id} cancellation requires a human rejection")
-        if human and human.reason == "HIGH_RISK_REVIEW" and expected.risk_level != "HIGH":
-            raise ValueError(f"{case.case_id} high-risk review requires HIGH risk")
-        if human and human.action == "APPROVE" and expected.final_status != "COMPLETED":
-            raise ValueError(f"{case.case_id} approval must complete the run")
+        if (
+            human
+            and human.reason == "COMPLIANCE_REVIEW_REQUIRED"
+            and expected.risk_level == "LOW"
+        ):
+            raise ValueError(f"{case.case_id} compliance review requires an anomaly")
+        if (
+            human
+            and human.action in {"APPROVE", "COMPLETE_REVIEW"}
+            and expected.final_status != "COMPLETED"
+        ):
+            raise ValueError(f"{case.case_id} completed review must complete the run")
         if human and human.action == "REPLACE_FILE" and expected.final_status != "COMPLETED":
             raise ValueError(f"{case.case_id} replacement must complete the run")
 

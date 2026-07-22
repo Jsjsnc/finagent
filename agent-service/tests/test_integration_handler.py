@@ -137,6 +137,41 @@ def test_message_contract_uses_camel_case_json() -> None:
     assert restored == request
 
 
+def test_resume_contract_normalizes_nested_finding_decisions() -> None:
+    payload = {
+        "schemaVersion": "1.0",
+        "messageId": "33333333-3333-4333-8333-333333333333",
+        "eventType": "AUDIT_AGENT_RESUME_REQUESTED",
+        "occurredAt": datetime.now(UTC).isoformat(),
+        "correlationId": "correlation-002",
+        "requestMessageId": "11111111-1111-4111-8111-111111111111",
+        "auditTaskId": 501,
+        "organizationId": 10,
+        "agentRunId": "11111111-1111-4111-8111-111111111111",
+        "action": "COMPLETE_REVIEW",
+        "reviewerId": 200,
+        "reviewerName": "reviewer-001",
+        "comment": "Evidence checked",
+        "findingDecisions": [
+            {
+                "findingId": "NON_POSITIVE_AMOUNT:expenses:G2",
+                "decision": "CONFIRMED",
+                "comment": "Source cell checked",
+            }
+        ],
+    }
+
+    restored = AgentResumeRequestEvent.model_validate(payload)
+
+    assert restored.finding_decisions[0].finding_id == (
+        "NON_POSITIVE_AMOUNT:expenses:G2"
+    )
+    assert restored.finding_decisions[0].decision == "CONFIRMED"
+    assert restored.model_dump(by_alias=True, mode="json")["findingDecisions"] == (
+        payload["findingDecisions"]
+    )
+
+
 def build_service(tmp_path: Path) -> AgentRunService:
     return AgentRunService(
         storage_root=tmp_path / "storage",

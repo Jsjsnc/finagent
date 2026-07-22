@@ -118,7 +118,7 @@ def test_high_risk_run_requires_human_approval(
     )
 
     assert waiting.status == "WAITING_FOR_HUMAN"
-    assert waiting.wait_reason == "HIGH_RISK_REVIEW"
+    assert waiting.wait_reason == "COMPLIANCE_REVIEW_REQUIRED"
     assert waiting.risk_level == "HIGH"
 
     completed = agent_service.resume_run(
@@ -146,6 +146,44 @@ def test_high_risk_run_requires_human_approval(
     assert any(item.evidence_type == "HUMAN_REVIEW" for item in report.evidence)
 
 
+def test_compliance_review_records_each_finding_and_controls_final_conclusion(
+    agent_service: AgentRunService,
+    workbook_bytes: Callable[[list[str], list[list[object]], str], bytes],
+) -> None:
+    high_risk_row = [*NORMAL_ROW]
+    high_risk_row[6] = 15001
+    waiting = agent_service.create_run(
+        workbook_bytes(HEADERS, [high_risk_row]),
+        "review-decisions.xlsx",
+    )
+    context = agent_service.get_review_context(waiting.run_id)
+    finding_ids = [finding.finding_id for finding in context.findings]
+    assert finding_ids
+    assert all(finding_id is not None for finding_id in finding_ids)
+
+    completed = agent_service.resume_run(
+        waiting.run_id,
+        action="COMPLETE_REVIEW",
+        reviewer="reviewer-001",
+        comment="已核对原始凭证，均属于测试误报",
+        finding_decisions=[
+            {
+                "finding_id": finding_id,
+                "decision": "FALSE_POSITIVE",
+                "comment": "人工核验通过",
+            }
+            for finding_id in finding_ids
+        ],
+    )
+
+    report = agent_service.get_generated_report(completed.run_id)
+    assert completed.status == "COMPLETED"
+    assert report.audit_passed is True
+    assert report.anomaly_count == len(finding_ids)
+    assert all(finding_id in report.markdown for finding_id in finding_ids)
+    assert "FALSE_POSITIVE" in report.markdown
+
+
 def test_waiting_run_survives_service_restart(
     tmp_path: Path,
     workbook_bytes: Callable[[list[str], list[list[object]], str], bytes],
@@ -171,7 +209,7 @@ def test_waiting_run_survives_service_restart(
         restarted_service.close()
 
     assert restored.status == "WAITING_FOR_HUMAN"
-    assert restored.wait_reason == "HIGH_RISK_REVIEW"
+    assert restored.wait_reason == "COMPLIANCE_REVIEW_REQUIRED"
     assert completed.status == "COMPLETED"
 
 

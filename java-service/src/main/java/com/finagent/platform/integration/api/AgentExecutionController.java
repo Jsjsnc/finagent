@@ -1,5 +1,6 @@
 package com.finagent.platform.integration.api;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.finagent.platform.auth.service.AuthenticatedActor;
 import com.finagent.platform.integration.service.AgentExecutionDispatchService;
 import com.finagent.platform.integration.service.AgentToolCallQueryService;
@@ -61,6 +62,16 @@ public class AgentExecutionController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long taskId) {
         return toolCallQueryService.list(
+                AuthenticatedActor.from(jwt),
+                taskId);
+    }
+
+    @GetMapping("/review-context")
+    @PreAuthorize("hasAuthority('audit:read')")
+    public JsonNode getReviewContext(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long taskId) {
+        return toolCallQueryService.reviewContext(
                 AuthenticatedActor.from(jwt),
                 taskId);
     }

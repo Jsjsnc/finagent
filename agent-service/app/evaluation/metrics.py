@@ -53,8 +53,14 @@ def calculate_metrics(
     high_risk_true_positive = high_risk_false_positive = 0
     high_risk_false_negative = high_risk_true_negative = 0
     for case in cases:
-        expected_high_risk = case.expected_human_reason == "HIGH_RISK_REVIEW"
-        actual_high_risk = case.initial_wait_reason == "HIGH_RISK_REVIEW"
+        expected_high_risk = case.expected_human_reason in {
+            "HIGH_RISK_REVIEW",
+            "COMPLIANCE_REVIEW_REQUIRED",
+        }
+        actual_high_risk = case.initial_wait_reason in {
+            "HIGH_RISK_REVIEW",
+            "COMPLIANCE_REVIEW_REQUIRED",
+        }
         if expected_high_risk and actual_high_risk:
             high_risk_true_positive += 1
         elif not expected_high_risk and actual_high_risk:

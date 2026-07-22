@@ -21,11 +21,17 @@ public class PermissionEntity {
     @Column(nullable = false, length = 128)
     private String name;
 
+    @Column(length = 255)
+    private String description;
+
     protected PermissionEntity() {
     }
 
     public String getCode() {
         return code;
     }
-}
 
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+}

@@ -42,6 +42,18 @@ def generate_report(
         for row in cleaned.rows
     )
     evidence = _evidence(anomaly, history, policy, human_review)
+    finding_decisions = {
+        str(item.get("finding_id")): str(item.get("decision"))
+        for item in (human_review or {}).get("finding_decisions", [])
+        if item.get("finding_id")
+    }
+    final_audit_passed = detection.audit_passed or (
+        bool(anomaly.issues)
+        and all(
+            finding_decisions.get(issue.finding_id) == "FALSE_POSITIVE"
+            for issue in anomaly.issues
+        )
+    )
     context = {
         "file_name": cleaned.file_name,
         "risk_level": detection.risk_level,
@@ -50,17 +62,33 @@ def generate_report(
         "anomaly_count": len(anomaly.issues),
         "explanation": explanation.model_dump(mode="json"),
         "finding_lines": [
-            f"- [{finding.anomaly_code}] {finding.conclusion}"
-            for finding in explanation.findings
+            (
+                f"- [{issue.code}] {issue.message}；位置="
+                f"{issue.sheet_name or cleaned.sheet_name}!"
+                f"{issue.cell_reference or ('第' + str(issue.row_number) + '行')}；"
+                f"原值={issue.value!s}；要求={issue.expected_value or '按制度核验'}"
+            )
+            for issue in anomaly.issues
+        ],
+        "history_lines": [
+            (
+                f"- 任务 {item.task_id}《{item.task_name}》：风险="
+                f"{item.risk_level or 'UNKNOWN'}，异常={item.anomaly_count} 项，"
+                f"金额={item.total_amount:.2f}"
+            )
+            for item in (history.records if history else [])
         ],
         "citation_lines": [
             f"- [{item.citation_id}] {item.section_title}：{item.excerpt}"
             for item in (policy.citations if policy else [])
         ],
         "conclusion": (
-            "规则审核通过。" if detection.audit_passed else "存在规则异常，请结合人工复核结论处理。"
+            "合规预审通过。"
+            if final_audit_passed
+            else "存在已确认或未排除的合规异常，应由原报销系统继续处理。"
         ),
         "human_review": human_review,
+        "human_review_lines": _human_review_lines(human_review),
     }
     title, executive_summary, markdown = provider.compose_report(context)
     digest = sha256(markdown.encode("utf-8")).hexdigest()
@@ -68,7 +96,7 @@ def generate_report(
         title=title,
         executive_summary=executive_summary,
         risk_level=detection.risk_level,
-        audit_passed=detection.audit_passed,
+        audit_passed=final_audit_passed,
         row_count=len(cleaned.rows),
         total_amount=float(total_amount),
         anomaly_count=len(anomaly.issues),
@@ -99,9 +127,16 @@ def _evidence(
     items = [
         ReportEvidence(
             evidence_type="ANOMALY",
-            source_ref=f"row:{issue.row_number}" if issue.row_number else "dataset",
+            source_ref=(
+                f"{issue.sheet_name}!{issue.cell_reference}"
+                if issue.cell_reference
+                else f"{issue.sheet_name or 'dataset'}:row:{issue.row_number}"
+            ),
             title=issue.code,
-            excerpt=issue.message,
+            excerpt=(
+                f"{issue.message}；原值={issue.value!s}；"
+                f"要求={issue.expected_value or '按制度核验'}"
+            ),
         )
         for issue in anomaly.issues[:MAX_REPORT_EVIDENCE_PER_TYPE]
     ]
@@ -137,3 +172,20 @@ def _evidence(
             )
         )
     return items
+
+
+def _human_review_lines(human_review: dict[str, Any] | None) -> list[str]:
+    if not human_review:
+        return ["- 本任务未触发人工复核。"]
+    lines = [
+        f"- 复核人：{human_review.get('reviewer') or '未记录'}",
+        f"- 总体意见：{human_review.get('comment') or '无'}",
+    ]
+    lines.extend(
+        (
+            f"- {item.get('finding_id')}：{item.get('decision')}"
+            f"；说明={item.get('comment') or '无'}"
+        )
+        for item in human_review.get("finding_decisions", [])
+    )
+    return lines

@@ -55,7 +55,7 @@ $env:FINAGENT_E2E_PASSWORD='你的本地管理员密码'
   --output .\outputs\deployment\smoke.json
 ```
 
-脚本会验证前端、前端 API 代理、Java Actuator/OpenAPI、Python 健康接口/OpenAPI，然后运行真实的高风险合成审核：登录、上传不可变文件版本、创建任务、Outbox 派发、RabbitMQ 消费、LangGraph 暂停、人工批准、checkpoint 恢复、结果回传和报告查询。输出包含消息 ID、状态历史、报告哈希和健康检查耗时，但不包含登录密码或 JWT。
+脚本会验证前端、前端 API 代理、Java Actuator/OpenAPI、Python 健康接口/OpenAPI，然后运行真实的合规异常审核：登录、上传不可变文件版本、创建任务、Outbox 派发、RabbitMQ 消费、历史/制度查询、LangGraph 暂停、逐项人工复核、checkpoint 恢复、结果回传和报告查询。输出包含消息 ID、状态历史、异常单元格、制度引用、报告哈希和健康检查耗时，但不包含登录密码或 JWT。
 
 ## 非默认宿主机端口
 
@@ -79,3 +79,12 @@ npm run dev -- --port 15173
 - 完整应用镜像构建：未完成。Docker daemon 访问 `registry-1.docker.io` 时多次发生 TLS handshake timeout，包括串行 `docker pull python:3.11-slim`。
 
 因此当前证据证明业务部署链路可运行，但不声称三个应用镜像已经构建并在容器内通过测试。网络恢复后需要重新执行 `up -d --build` 和同一个 smoke test，替换本阶段证据中的宿主机运行限定。
+
+## 2026-07-22 费用合规增强验收
+
+- Flyway V1–V9 均已在真实 MySQL 8.4 执行成功；制度文档、不可变制度版本、合规参数和逐项复核字段已落库。
+- Java、RabbitMQ 与 Python 真实链路检出 9 个异常单元格：`D6`、`E4`、`G5`、`G7`、`G10`、`G11`、`H3`、`H8`、`H9`。
+- Agent 从 Java 制度中心引用 `E2E-EXPENSE-POLICY#S1/#S5/#S4`，并读取 8 个组织级合规参数。
+- 人工提交 `COMPLETE_REVIEW` 和 9 条 finding 结论后，任务从 checkpoint 恢复到 `COMPLETED/REPORT_GENERATED`。
+- 最终报告包含异常、历史、制度和人工复核证据；浏览器验收确认 Excel 只读预览、9 个高亮单元格、三类 Agent 说明和“打印 / 保存 PDF”入口可用，控制台无 error/warn。
+- Docker Hub TLS 超时限制仍然存在，因此本次继续采用“容器基础设施 + 宿主机应用进程”的验收口径，不宣称完整应用镜像已复验。

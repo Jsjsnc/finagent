@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -29,6 +29,12 @@ class AgentExecutionRequestEvent(IntegrationModel):
     file_sha256: str
 
 
+class AgentFindingDecision(IntegrationModel):
+    finding_id: str
+    decision: Literal["CONFIRMED", "FALSE_POSITIVE"]
+    comment: str | None = None
+
+
 class AgentResumeRequestEvent(IntegrationModel):
     schema_version: Literal["1.0"]
     message_id: str
@@ -39,10 +45,11 @@ class AgentResumeRequestEvent(IntegrationModel):
     audit_task_id: int
     organization_id: int
     agent_run_id: str
-    action: Literal["APPROVE", "REJECT"]
+    action: Literal["APPROVE", "REJECT", "COMPLETE_REVIEW"]
     reviewer_id: int
     reviewer_name: str
     comment: str | None = None
+    finding_decisions: list[AgentFindingDecision] = Field(default_factory=list)
 
 
 class AgentExecutionError(IntegrationModel):

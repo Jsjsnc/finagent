@@ -4,6 +4,7 @@ from collections.abc import Callable
 from copy import deepcopy
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 from app.schemas.tooling import DataRow, ParsedDataset
 from app.tools.clean_data import clean_data
@@ -186,6 +187,143 @@ def test_detect_rule_anomalies_finds_duplicates_amount_and_date_conflict() -> No
         "UNKNOWN_EXPENSE_TYPE": 2,
         "NON_POSITIVE_AMOUNT": 1,
     }
+
+
+def test_detect_rule_anomalies_locates_invoice_deadline_and_limit_findings() -> None:
+    dataset = parsed_dataset(
+        values={
+            "expense_id": "BX-COMPLIANCE-001",
+            "employee_id": "E001",
+            "department": "销售部",
+            "expense_date": "2026-05-01",
+            "submission_date": "2026-06-15",
+            "expense_type": "住宿费",
+            "amount": "650.00",
+            "invoice_number": "无发票",
+            "invoice_status": "",
+            "merchant": "示例酒店",
+        }
+    )
+    cleaned = clean_data(dataset).data
+    assert cleaned is not None
+
+    result = detect_rule_anomalies(cleaned)
+
+    assert result.data is not None
+    assert result.data.audit_passed is False
+    assert result.data.manual_review_required is True
+    assert result.data.counts_by_code == {
+        "NO_VALID_INVOICE": 1,
+        "OVERDUE_SUBMISSION": 1,
+        "EXPENSE_LIMIT_EXCEEDED": 1,
+    }
+    issues = {issue.code: issue for issue in result.issues}
+    assert issues["NO_VALID_INVOICE"].cell_reference == "H2"
+    assert issues["OVERDUE_SUBMISSION"].cell_reference == "E2"
+    assert issues["EXPENSE_LIMIT_EXCEEDED"].cell_reference == "G2"
+    assert issues["NO_VALID_INVOICE"].finding_id == (
+        "NO_VALID_INVOICE:报销明细:H2"
+    )
+    assert issues["EXPENSE_LIMIT_EXCEEDED"].expected_value == "不超过 500.00"
+
+
+def test_detect_rule_anomalies_finds_split_reimbursement_and_related_rows() -> None:
+    dataset = parsed_dataset(
+        values={
+            "expense_id": "BX-SPLIT-001",
+            "employee_id": "E002",
+            "department": "市场部",
+            "expense_date": "2026-07-01",
+            "submission_date": "2026-07-02",
+            "expense_type": "餐饮费",
+            "amount": "120.00",
+            "invoice_number": "FP-SPLIT-001",
+            "invoice_status": "有效",
+            "merchant": "示例餐厅",
+        }
+    )
+    dataset.rows.append(
+        DataRow(
+            source_row=3,
+            values={
+                **dataset.rows[0].values,
+                "expense_id": "BX-SPLIT-002",
+                "expense_date": "2026-07-02",
+                "amount": "110.00",
+                "invoice_number": "FP-SPLIT-002",
+            },
+        )
+    )
+    cleaned = clean_data(dataset).data
+    assert cleaned is not None
+
+    result = detect_rule_anomalies(cleaned)
+
+    split_issues = [
+        issue for issue in result.issues if issue.code == "SUSPECTED_SPLIT_REIMBURSEMENT"
+    ]
+    assert result.data is not None
+    assert result.data.risk_level == "HIGH"
+    assert result.data.manual_review_required is True
+    assert [issue.cell_reference for issue in split_issues] == ["G2", "G3"]
+    assert all(issue.related_rows == [2, 3] for issue in split_issues)
+    assert all(issue.expected_value == "合计不超过 200.00" for issue in split_issues)
+
+
+def test_public_demo_workbook_matches_documented_compliance_findings() -> None:
+    workbook_path = (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "synthetic"
+        / "synthetic_expense_audit_cases.xlsx"
+    )
+    parsed = parse_excel(workbook_path.read_bytes(), workbook_path.name)
+    assert parsed.success is True
+    assert parsed.data is not None
+    validation = validate_schema(parsed.data)
+    assert validation.data is not None
+    assert validation.data.valid is True
+    cleaned = clean_data(parsed.data)
+    assert cleaned.data is not None
+
+    detected = detect_rule_anomalies(cleaned.data)
+
+    assert detected.data is not None
+    assert detected.data.risk_level == "HIGH"
+    assert detected.data.manual_review_required is True
+    assert detected.data.counts_by_code == {
+        "NO_VALID_INVOICE": 1,
+        "OVERDUE_SUBMISSION": 1,
+        "EXPENSE_LIMIT_EXCEEDED": 1,
+        "EXPENSE_AFTER_SUBMISSION": 1,
+        "NON_POSITIVE_AMOUNT": 1,
+        "DUPLICATE_INVOICE_NUMBER": 2,
+        "SUSPECTED_SPLIT_REIMBURSEMENT": 2,
+    }
+    assert {issue.cell_reference for issue in detected.issues} == {
+        "H3",
+        "E4",
+        "G5",
+        "D6",
+        "G7",
+        "H8",
+        "H9",
+        "G10",
+        "G11",
+    }
+
+    low_risk = parse_excel(
+        workbook_path.read_bytes(),
+        workbook_path.name,
+        sheet_name="低风险样例",
+    )
+    assert low_risk.data is not None
+    low_risk_cleaned = clean_data(low_risk.data)
+    assert low_risk_cleaned.data is not None
+    low_risk_detection = detect_rule_anomalies(low_risk_cleaned.data)
+    assert low_risk_detection.data is not None
+    assert low_risk_detection.data.audit_passed is True
+    assert low_risk_detection.issues == []
 
 
 def parsed_dataset(

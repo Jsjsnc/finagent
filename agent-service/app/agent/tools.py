@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app.integration.java_compliance_client import JavaComplianceClient
 from app.llm.provider import MockNarrativeProvider, NarrativeProvider
 from app.schemas.tooling import (
     CleanedDataset,
@@ -36,6 +37,7 @@ class AgentToolExecutor:
         history_query: HistoryQuery | None = None,
         policy_knowledge_base: PolicyKnowledgeBase | None = None,
         narrative_provider: NarrativeProvider | None = None,
+        compliance_client: JavaComplianceClient | None = None,
     ) -> None:
         self.limits = limits
         self.policy = policy
@@ -44,6 +46,7 @@ class AgentToolExecutor:
             Path(__file__).resolve().parents[1] / "resources" / "policies"
         )
         self.narrative_provider = narrative_provider or MockNarrativeProvider()
+        self.compliance_client = compliance_client
 
     def parse_excel(
         self,
@@ -62,8 +65,12 @@ class AgentToolExecutor:
     def detect_rule_anomalies(
         self,
         dataset: CleanedDataset,
+        organization_id: int | None = None,
     ) -> ToolResult[RuleDetectionData]:
-        return detect_rule_anomalies(dataset, policy=self.policy)
+        policy = self.policy
+        if self.compliance_client is not None and organization_id is not None:
+            policy = self.compliance_client.policy(organization_id, self.policy)
+        return detect_rule_anomalies(dataset, policy=policy)
 
     def query_history(
         self,
@@ -80,10 +87,15 @@ class AgentToolExecutor:
     def retrieve_policy(
         self,
         anomaly_codes: list[str],
+        organization_id: int | None = None,
     ) -> ToolResult[PolicyRetrievalData]:
+        snapshots = None
+        if self.compliance_client is not None and organization_id is not None:
+            snapshots = self.compliance_client.policies(organization_id)
         return retrieve_policy(
             anomaly_codes,
             knowledge_base=self.policy_knowledge_base,
+            snapshots=snapshots,
         )
 
     def generate_explanation(

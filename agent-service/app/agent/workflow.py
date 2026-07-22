@@ -108,7 +108,10 @@ def build_agent_workflow(
             state,
             tool_name="detect_rule_anomalies",
             input_ref=state["cleaned_ref"],
-            operation=lambda: tools.detect_rule_anomalies(cleaned_result.data),
+            operation=lambda: tools.detect_rule_anomalies(
+                cleaned_result.data,
+                organization_id=state.get("organization_id"),
+            ),
         )
         output_ref = updates.pop("output_ref")
         if result.success and result.data is not None:
@@ -117,12 +120,8 @@ def build_agent_workflow(
                 anomaly_ref=output_ref,
                 risk_level=result.data.risk_level,
                 audit_passed=result.data.audit_passed,
+                manual_review_required=result.data.manual_review_required,
             )
-            if result.data.risk_level == "HIGH":
-                updates.update(
-                    status="WAITING_FOR_HUMAN",
-                    wait_reason="HIGH_RISK_REVIEW",
-                )
         return updates
 
     def history_node(state: AgentState) -> dict[str, Any]:
@@ -149,7 +148,8 @@ def build_agent_workflow(
             tool_name="retrieve_policy",
             input_ref=state["anomaly_ref"],
             operation=lambda: tools.retrieve_policy(
-                [issue.code for issue in anomaly_result.issues]
+                [issue.code for issue in anomaly_result.issues],
+                organization_id=state.get("organization_id"),
             ),
         )
         output_ref = updates.pop("output_ref")
@@ -187,6 +187,11 @@ def build_agent_workflow(
                 stage="POLICY_CHECKED",
                 explanation_ref=output_ref,
             )
+            if state.get("manual_review_required"):
+                updates.update(
+                    status="WAITING_FOR_HUMAN",
+                    wait_reason="COMPLIANCE_REVIEW_REQUIRED",
+                )
         return updates
 
     def report_node(state: AgentState) -> dict[str, Any]:
@@ -258,19 +263,22 @@ def build_agent_workflow(
             "human_review": _human_review(decision),
         }
 
-    def await_risk_review(state: AgentState) -> dict[str, Any]:
+    def await_compliance_review(state: AgentState) -> dict[str, Any]:
         decision = interrupt(
             {
-                "reason": "HIGH_RISK_REVIEW",
+                "reason": "COMPLIANCE_REVIEW_REQUIRED",
                 "risk_level": state.get("risk_level"),
                 "audit_passed": state.get("audit_passed"),
                 "anomaly_ref": state.get("anomaly_ref"),
-                "allowed_actions": ["APPROVE", "REJECT"],
+                "history_ref": state.get("history_ref"),
+                "policy_ref": state.get("policy_ref"),
+                "explanation_ref": state.get("explanation_ref"),
+                "allowed_actions": ["COMPLETE_REVIEW", "APPROVE", "REJECT"],
             }
         )
         action = decision.get("action")
         return {
-            "status": "RUNNING" if action == "APPROVE" else "CANCELLED",
+            "status": "RUNNING" if action in {"APPROVE", "COMPLETE_REVIEW"} else "CANCELLED",
             "wait_reason": None,
             "human_action": action,
             "human_review": _human_review(decision),
@@ -370,7 +378,7 @@ def build_agent_workflow(
     graph.add_node("generate_explanation", explanation_node)
     graph.add_node("generate_report", report_node)
     graph.add_node("await_data_correction", await_data_correction)
-    graph.add_node("await_risk_review", await_risk_review)
+    graph.add_node("await_compliance_review", await_compliance_review)
     graph.add_node("finalize", finalize_node)
     graph.add_node("fail", fail_node)
 
@@ -401,7 +409,7 @@ def build_agent_workflow(
     )
     graph.add_conditional_edges(
         "generate_explanation",
-        lambda state: after_tool(state, "generate_explanation", "generate_report"),
+        lambda state: _after_explanation(state, max_retries),
     )
     graph.add_conditional_edges(
         "generate_report",
@@ -412,8 +420,12 @@ def build_agent_workflow(
         lambda state: "parse_excel" if state.get("human_action") == "REPLACE_FILE" else END,
     )
     graph.add_conditional_edges(
-        "await_risk_review",
-        lambda state: "query_history" if state.get("human_action") == "APPROVE" else END,
+        "await_compliance_review",
+        lambda state: (
+            "generate_report"
+            if state.get("human_action") in {"APPROVE", "COMPLETE_REVIEW"}
+            else END
+        ),
     )
     graph.add_edge("finalize", END)
     graph.add_edge("fail", END)
@@ -430,12 +442,18 @@ def _after_validation(state: AgentState, max_retries: int) -> str:
 
 def _after_anomaly(state: AgentState, max_retries: int) -> str:
     if state.get("last_tool_success"):
-        if state.get("wait_reason") == "HIGH_RISK_REVIEW":
-            return "await_risk_review"
-        if state.get("risk_level") == "LOW":
+        if not state.get("manual_review_required"):
             return "generate_explanation"
         return "query_history"
     return _retry_or_fail(state, "detect_rule_anomalies", max_retries)
+
+
+def _after_explanation(state: AgentState, max_retries: int) -> str:
+    if state.get("last_tool_success"):
+        if state.get("manual_review_required"):
+            return "await_compliance_review"
+        return "generate_report"
+    return _retry_or_fail(state, "generate_explanation", max_retries)
 
 
 def _retry_or_fail(state: AgentState, tool_name: str, max_retries: int) -> str:
@@ -467,6 +485,7 @@ def _human_review(decision: dict[str, Any]) -> dict[str, Any]:
         "action": decision.get("action"),
         "reviewer": decision.get("reviewer"),
         "comment": decision.get("comment"),
+        "finding_decisions": decision.get("finding_decisions", []),
         "reviewed_at": datetime.now(UTC).isoformat(),
     }
 

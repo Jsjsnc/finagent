@@ -22,6 +22,7 @@ import com.finagent.platform.review.api.SubmitHumanReviewRequest;
 import com.finagent.platform.review.model.HumanReviewEntity;
 import com.finagent.platform.review.repository.HumanReviewRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -88,9 +89,11 @@ public class HumanReviewService {
         AgentExecutionEntity execution = executionRepository.findByTaskId(taskId)
                 .orElseThrow(() -> notFound("Agent 执行记录不存在：" + taskId));
         if (execution.getStatus() != AgentExecutionStatus.WAITING_FOR_HUMAN
-                || !"HIGH_RISK_REVIEW".equals(execution.getWaitReason())
+                || !("HIGH_RISK_REVIEW".equals(execution.getWaitReason())
+                        || "COMPLIANCE_REVIEW_REQUIRED".equals(
+                                execution.getWaitReason()))
                 || execution.getAgentRunId() == null) {
-            throw conflict("当前 Agent 执行不处于高风险人工复核节点");
+            throw conflict("当前 Agent 执行不处于费用合规人工复核节点");
         }
         UserEntity reviewer = userRepository.findById(actor.userId())
                 .filter(user -> user.getOrganization().getId().equals(actor.organizationId()))
@@ -99,6 +102,21 @@ public class HumanReviewService {
         String correlationId = correlationId(requestedCorrelationId);
         String commandMessageId = UUID.randomUUID().toString();
         String comment = normalize(request.comment());
+        List<AgentResumeRequestEvent.FindingDecision> findingDecisions =
+                request.findingDecisions() == null
+                        ? List.of()
+                        : request.findingDecisions().stream()
+                                .map(item -> new AgentResumeRequestEvent.FindingDecision(
+                                        item.findingId(),
+                                        item.decision().name(),
+                                        normalize(item.comment())))
+                                .toList();
+        String findingDecisionsJson;
+        try {
+            findingDecisionsJson = objectMapper.writeValueAsString(findingDecisions);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+            throw new IllegalStateException("无法序列化人工异常判定", exception);
+        }
         AgentResumeRequestEvent event = new AgentResumeRequestEvent(
                 AgentResumeRequestEvent.SCHEMA_VERSION,
                 commandMessageId,
@@ -112,12 +130,14 @@ public class HumanReviewService {
                 request.action().name(),
                 actor.userId(),
                 reviewer.getDisplayName(),
-                comment);
+                comment,
+                findingDecisions);
         HumanReviewEntity review = reviewRepository.saveAndFlush(HumanReviewEntity.create(
                 task,
                 commandMessageId,
                 request.action(),
                 comment,
+                findingDecisionsJson,
                 reviewer,
                 correlationId));
         outboxRepository.save(OutboxMessageEntity.create(

@@ -22,6 +22,7 @@ import {
   LoaderCircle,
   MessageSquareText,
   Play,
+  Printer,
   RotateCcw,
   SearchCheck,
   ShieldAlert,
@@ -35,7 +36,7 @@ import { useRoute } from 'vue-router'
 
 import { executionApi, fileApi, reportApi, reviewApi, taskApi } from '../api'
 import { ApiClientError } from '../api/http'
-import type { AgentExecutionDto, AgentToolCallDto, AuditReportDto, AuditTaskDetailDto } from '../api/types'
+import type { AgentExecutionDto, AgentFindingDto, AgentReviewContextDto, AgentToolCallDto, AuditReportDto, AuditTaskDetailDto } from '../api/types'
 import RiskBadge from '../components/RiskBadge.vue'
 import StateBadge from '../components/StateBadge.vue'
 import { authStore } from '../stores/auth'
@@ -49,10 +50,11 @@ import {
 } from '../utils/presentation'
 
 const route = useRoute()
-const activeTab = ref<'trajectory' | 'evidence' | 'report'>('trajectory')
-const reviewOpen = ref(false)
-const reviewAction = ref<'APPROVE' | 'REJECT'>('APPROVE')
+const activeTab = ref<'review' | 'trajectory' | 'evidence' | 'report'>('trajectory')
 const reviewComment = ref('')
+const reviewDecisions = ref<Record<string, 'CONFIRMED' | 'FALSE_POSITIVE'>>({})
+const selectedFindingId = ref<string | null>(null)
+const anomalyRowsOnly = ref(true)
 const reviewSubmitted = ref(false)
 const resumePolling = ref(false)
 const loading = ref(true)
@@ -62,6 +64,7 @@ const detail = ref<AuditTaskDetailDto | null>(null)
 const execution = ref<AgentExecutionDto | null>(null)
 const report = ref<AuditReportDto | null>(null)
 const rawToolCalls = ref<AgentToolCallDto[]>([])
+const reviewContext = ref<AgentReviewContextDto | null>(null)
 let pollTimer: number | undefined
 
 const taskId = computed(() => Number(route.params.id))
@@ -130,7 +133,22 @@ const evidence = computed<Evidence[]>(() => (report.value?.evidence || []).map((
 })))
 const isReviewRequired = computed(() => detail.value?.task.currentState === 'WAITING_FOR_HUMAN')
 const canReview = computed(() => isReviewRequired.value && authStore.hasPermission('audit:review'))
+const canCompleteComplianceReview = computed(() => canReview.value && ['COMPLIANCE_REVIEW_REQUIRED', 'HIGH_RISK_REVIEW'].includes(execution.value?.waitReason || ''))
 const canStart = computed(() => !execution.value && detail.value?.task.currentState === 'UPLOADED' && authStore.hasPermission('audit:create'))
+const reviewFindings = computed(() => reviewContext.value?.findings || [])
+const previewColumns = computed(() => reviewContext.value?.parsed?.columns.map((key, index) => ({ key, label: reviewContext.value?.parsed?.sourceColumns[index] || key })) || [])
+const anomalyRowNumbers = computed(() => new Set(reviewFindings.value.flatMap((item) => item.relatedRows.length ? item.relatedRows : item.rowNumber ? [item.rowNumber] : [])))
+const previewRows = computed(() => {
+  const rows = reviewContext.value?.parsed?.rows || []
+  return anomalyRowsOnly.value && anomalyRowNumbers.value.size
+    ? rows.filter((row) => anomalyRowNumbers.value.has(row.sourceRow))
+    : rows
+})
+const selectedFinding = computed(() => reviewFindings.value.find((item) => item.findingId === selectedFindingId.value) || reviewFindings.value[0] || null)
+const allFindingsDecided = computed(() => reviewFindings.value.length > 0 && reviewFindings.value.every((item) => item.findingId && reviewDecisions.value[item.findingId]))
+const visibleAnomalyCount = computed(() => (
+  report.value?.anomalyCount ?? (reviewFindings.value.length || null)
+))
 
 function ignoreOptional(error: unknown) {
   return error instanceof ApiClientError && [404, 409].includes(error.status)
@@ -152,12 +170,20 @@ async function loadExecutionDetails() {
     } catch (error) {
       if (!ignoreOptional(error)) throw error
     }
+    try {
+      reviewContext.value = await executionApi.reviewContext(taskId.value)
+      if (!selectedFindingId.value) selectedFindingId.value = reviewContext.value.findings[0]?.findingId || null
+    } catch (error) {
+      if (!ignoreOptional(error)) throw error
+      reviewContext.value = null
+    }
   }
   try {
     report.value = await reportApi.latest(taskId.value)
   } catch (error) {
     if (!ignoreOptional(error)) throw error
     report.value = null
+    reviewContext.value = null
   }
 }
 
@@ -167,6 +193,7 @@ async function loadAll(showLoader = true) {
   try {
     detail.value = await taskApi.get(taskId.value)
     await loadExecutionDetails()
+    if (isReviewRequired.value && reviewContext.value) activeTab.value = 'review'
     schedulePolling()
   } catch (error) {
     errorMessage.value = error instanceof ApiClientError ? error.message : '任务详情加载失败'
@@ -198,19 +225,46 @@ async function startAgent() {
 }
 
 async function submitReview() {
-  if (!detail.value || !reviewComment.value.trim()) return
+  if (!detail.value || !reviewComment.value.trim() || !allFindingsDecided.value) return
   actionLoading.value = true
   try {
-    await reviewApi.submit(taskId.value, reviewAction.value, reviewComment.value.trim(), detail.value.task.version)
+    await reviewApi.submit(
+      taskId.value,
+      reviewComment.value.trim(),
+      detail.value.task.version,
+      reviewFindings.value.map((item) => ({
+        findingId: item.findingId as string,
+        decision: reviewDecisions.value[item.findingId as string],
+      })),
+    )
     resumePolling.value = true
     reviewSubmitted.value = true
-    reviewOpen.value = false
     await loadAll(false)
   } catch (error) {
     errorMessage.value = error instanceof ApiClientError ? error.message : '人工复核提交失败'
   } finally {
     actionLoading.value = false
   }
+}
+
+function openReview() {
+  activeTab.value = 'review'
+}
+
+function selectFinding(item: AgentFindingDto) {
+  selectedFindingId.value = item.findingId
+  if (item.rowNumber) {
+    window.setTimeout(() => document.getElementById(`expense-row-${item.rowNumber}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0)
+  }
+}
+
+function cellFlagged(rowNumber: number, field: string) {
+  return reviewFindings.value.some((item) => item.field === field && (item.rowNumber === rowNumber || item.relatedRows.includes(rowNumber)))
+}
+
+function printReport() {
+  activeTab.value = 'report'
+  window.setTimeout(() => window.print(), 50)
 }
 
 async function downloadSource() {
@@ -238,7 +292,7 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
 <template>
   <div class="page task-detail-page">
     <div v-if="reviewSubmitted" class="success-toast">
-      <CheckCircle2 :size="18" />复核意见已记录，Agent 将从检查点恢复并继续生成报告。
+      <CheckCircle2 :size="18" />逐项复核结论已记录，Agent 正从检查点恢复并生成最终报告。
       <button @click="reviewSubmitted = false"><X :size="15" /></button>
     </div>
 
@@ -262,7 +316,7 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
       <div class="task-hero__actions">
         <button class="button button--secondary" @click="downloadSource"><Download :size="17" />下载源文件</button>
         <button v-if="canStart" class="button button--primary" :disabled="actionLoading" @click="startAgent"><Play :size="17" />启动智能审核</button>
-        <button v-else-if="canReview && !reviewSubmitted" class="button button--primary button--review" @click="reviewOpen = true"><UserRoundCheck :size="17" />处理人工复核</button>
+        <button v-else-if="canReview && !reviewSubmitted" class="button button--primary button--review" @click="openReview"><UserRoundCheck :size="17" />查看原始数据并复核</button>
         <button v-else-if="reviewSubmitted" class="button button--success" disabled><Check :size="17" />已提交复核</button>
       </div>
     </header>
@@ -270,7 +324,7 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
     <section class="task-summary-strip">
       <div><span>涉及金额</span><strong>{{ task.amount }}</strong></div>
       <div><span>数据记录</span><strong>{{ report?.rowCount ?? '—' }} <small v-if="report">行</small></strong></div>
-      <div><span>识别异常</span><strong class="text-danger">{{ task.anomalyCount ?? '—' }} <small v-if="task.anomalyCount !== null">项</small></strong></div>
+      <div><span>识别异常</span><strong class="text-danger">{{ visibleAnomalyCount ?? '—' }} <small v-if="visibleAnomalyCount !== null">项</small></strong></div>
       <div><span>任务发起人</span><strong><i class="avatar avatar--small">{{ task.owner.slice(0, 1) }}</i>{{ task.owner }}</strong></div>
       <div><span>Agent Run ID</span><button class="copy-value">{{ execution?.agentRunId ? `${execution.agentRunId.slice(0, 13)}…` : '尚未创建' }}<Copy v-if="execution?.agentRunId" :size="13" /></button></div>
     </section>
@@ -293,12 +347,39 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
     </section>
 
     <nav class="detail-tabs">
+      <button v-if="reviewContext" :class="{ active: activeTab === 'review' }" @click="activeTab = 'review'"><FileSpreadsheet :size="17" />原始数据与复核 <span>{{ reviewFindings.length }}</span></button>
       <button :class="{ active: activeTab === 'trajectory' }" @click="activeTab = 'trajectory'"><Bot :size="17" />Agent 执行轨迹 <span>{{ toolRuns.length }}</span></button>
       <button :class="{ active: activeTab === 'evidence' }" @click="activeTab = 'evidence'"><SearchCheck :size="17" />异常与证据 <span>{{ evidence.length }}</span></button>
       <button :class="{ active: activeTab === 'report' }" @click="activeTab = 'report'"><FileText :size="17" />审核报告</button>
     </nav>
 
-    <section v-if="activeTab === 'trajectory'" class="detail-content-grid">
+    <section v-if="activeTab === 'review' && reviewContext" class="human-review-workspace">
+      <article class="panel source-data-panel">
+        <div class="panel__header"><div><p class="panel-kicker">IMMUTABLE SOURCE DATA</p><h3>{{ reviewContext.parsed?.sheetName || '原始报销数据' }}</h3></div><div class="source-table-actions"><button :class="{ active: anomalyRowsOnly }" @click="anomalyRowsOnly = true">仅看异常行</button><button :class="{ active: !anomalyRowsOnly }" @click="anomalyRowsOnly = false">全部数据</button><button @click="downloadSource"><Download :size="14" />下载原文件</button></div></div>
+        <div class="source-integrity-bar"><Fingerprint :size="15" /><span>{{ reviewContext.fileName }}</span><code>{{ reviewContext.fileSha256.slice(0, 20) }}…</code><strong>只读预览</strong></div>
+        <div v-if="reviewContext.parsed" class="expense-sheet-wrap"><table class="expense-sheet"><thead><tr><th>原始行</th><th v-for="column in previewColumns" :key="column.key">{{ column.label }}<small>{{ column.key }}</small></th></tr></thead><tbody><tr v-for="row in previewRows" :id="`expense-row-${row.sourceRow}`" :key="row.sourceRow" :class="{ 'expense-row--flagged': anomalyRowNumbers.has(row.sourceRow), 'expense-row--selected': selectedFinding?.rowNumber === row.sourceRow }"><th>{{ row.sourceRow }}</th><td v-for="column in previewColumns" :key="column.key" :class="{ 'expense-cell--flagged': cellFlagged(row.sourceRow, column.key) }">{{ row.values[column.key] ?? '—' }}</td></tr></tbody></table></div>
+        <div v-else class="content-state">当前等待原因是字段结构问题，仍可下载不可变源文件核对。</div>
+      </article>
+
+      <aside class="review-decision-panel">
+        <article class="panel agent-decision-card">
+          <div class="panel__header"><div><p class="panel-kicker">AGENT DECISION</p><h3>合规预审说明</h3></div><RiskBadge :level="execution?.riskLevel || task.risk" /></div>
+          <section><h4>Agent 识别到的风险</h4><div class="review-finding-list"><button v-for="item in reviewFindings" :key="item.findingId || item.message" :class="{ active: selectedFinding?.findingId === item.findingId }" @click="selectFinding(item)"><span>{{ item.cellReference || `第${item.rowNumber}行` }}</span><strong>{{ item.message }}</strong><small>原值：{{ item.value ?? '空' }} · 要求：{{ item.expectedValue ?? '按制度核验' }}</small></button></div></section>
+          <section><h4>哪些历史数据影响了判断</h4><div v-if="reviewContext.history?.records.length" class="decision-evidence-list"><p v-for="item in reviewContext.history.records" :key="item.taskId"><History :size="14" /><span>任务 {{ item.taskId }} · {{ item.taskName }}</span><strong>{{ item.riskLevel || '未知风险' }} / {{ item.anomalyCount }}项异常</strong></p></div><p v-else class="decision-empty">没有发现影响本次判断的历史审核记录。</p></section>
+          <section><h4>引用了哪条财务制度</h4><div v-if="reviewContext.policy?.citations.length" class="decision-policy-list"><article v-for="item in reviewContext.policy.citations" :key="item.citationId"><span>{{ item.policyTitle }}</span><strong>{{ item.sectionTitle }}</strong><p>{{ item.excerpt }}</p><code>{{ item.citationId }}</code></article></div><p v-else class="decision-empty">当前没有匹配的已发布制度条款，请在制度中心补充。</p></section>
+        </article>
+
+        <article v-if="canCompleteComplianceReview" class="panel finding-review-card">
+          <div class="panel__header"><div><p class="panel-kicker">HUMAN VERDICT</p><h3>逐项人工判定</h3></div><span>{{ Object.keys(reviewDecisions).length }}/{{ reviewFindings.length }}</span></div>
+          <div class="finding-verdict-list"><article v-for="(item, index) in reviewFindings" :key="item.findingId || index"><div><span>#{{ index + 1 }} · {{ item.cellReference }}</span><strong>{{ item.code }}</strong></div><div><button :class="{ active: item.findingId && reviewDecisions[item.findingId] === 'CONFIRMED' }" @click="item.findingId && (reviewDecisions[item.findingId] = 'CONFIRMED')"><Check :size="14" />确认异常</button><button :class="{ active: item.findingId && reviewDecisions[item.findingId] === 'FALSE_POSITIVE' }" @click="item.findingId && (reviewDecisions[item.findingId] = 'FALSE_POSITIVE')"><X :size="14" />标记误报</button></div></article></div>
+          <label class="review-comment"><span>总体复核意见 <b>必填</b></span><textarea v-model="reviewComment" rows="4" placeholder="说明核验结果及建议在原报销系统中的后续处理…"></textarea><small>{{ reviewComment.length }} / 1000</small></label>
+          <button class="button button--primary button--full" :disabled="!reviewComment.trim() || !allFindingsDecided || actionLoading" @click="submitReview"><LoaderCircle v-if="actionLoading" class="spin" :size="16" /><UserRoundCheck v-else :size="16" />完成复核并生成报告</button>
+          <p class="review-scope-note">本操作确认合规预审结论，不代表完成报销审批、付款或会计入账。</p>
+        </article>
+      </aside>
+    </section>
+
+    <section v-else-if="activeTab === 'trajectory'" class="detail-content-grid">
       <article class="panel tool-trajectory-panel">
         <div class="panel__header">
           <div><p class="panel-kicker">LANGGRAPH EXECUTION</p><h3>工具调用路径</h3></div>
@@ -328,10 +409,10 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
       <aside class="detail-side-column">
         <article v-if="isReviewRequired" class="panel attention-card">
           <div class="attention-card__icon"><ShieldAlert :size="22" /></div>
-          <div><p class="panel-kicker">DECISION REQUIRED</p><h3>高风险人工复核</h3></div>
-          <p>Agent 已暂停当前 Run。需要有 <strong>audit:review</strong> 权限的人员提交决定，Java 才会发布恢复命令。</p>
+          <div><p class="panel-kicker">DECISION REQUIRED</p><h3>费用异常人工复核</h3></div>
+          <p>Agent 已完成预审并发现合规异常。复核人员需要查看原始行、历史数据和制度依据后逐项判定。</p>
           <div class="review-reason"><span>等待原因</span><strong>{{ execution?.waitReason || '业务状态要求人工复核' }}</strong><strong>任务版本 {{ detail?.task.version }}</strong></div>
-          <button v-if="canReview" class="button button--primary button--full" @click="reviewOpen = true">开始复核 <ArrowRight :size="17" /></button>
+          <button v-if="canReview" class="button button--primary button--full" @click="openReview">查看原始数据并复核 <ArrowRight :size="17" /></button>
           <p v-else class="permission-note">当前账号缺少 audit:review 权限</p>
         </article>
 
@@ -377,9 +458,9 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
 
     <section v-else class="report-layout">
       <article v-if="report" class="panel report-paper">
-        <div class="report-paper__toolbar"><div><span class="report-status report-status--ready"><FileCheck2 :size="15" />报告已持久化</span><small>版本 {{ report.versionNumber }} · {{ formatDateTime(report.createdAt) }}</small></div></div>
+        <div class="report-paper__toolbar"><div><span class="report-status report-status--ready"><FileCheck2 :size="15" />报告已持久化</span><small>版本 {{ report.versionNumber }} · {{ formatDateTime(report.createdAt) }}</small></div><button class="button button--secondary print-report-button" @click="printReport"><Printer :size="16" />打印 / 保存 PDF</button></div>
         <div class="report-document">
-          <div class="report-document__brand"><span>FINAGENT</span><small>智能财务审核报告</small></div>
+          <div class="report-document__brand"><span>FINAGENT</span><small>企业费用报销合规预审报告</small></div>
           <h2>{{ report.title }}</h2>
           <p class="report-number">TASK {{ report.taskId }} · 报告版本 {{ report.versionNumber }} · {{ report.contentSha256.slice(0, 16) }}…</p>
           <div class="report-callout"><AlertTriangle :size="20" /><p><strong>审核结论：{{ report.auditPassed ? '通过' : '未通过' }} · {{ report.riskLevel }}</strong>{{ report.executiveSummary }}</p></div>
@@ -391,22 +472,5 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
     </section>
     </template>
 
-    <Teleport to="body">
-      <Transition name="modal-fade">
-        <div v-if="reviewOpen" class="modal-backdrop" @click.self="reviewOpen = false">
-          <section class="review-modal" role="dialog" aria-modal="true" aria-labelledby="review-title">
-            <header><div><span class="modal-icon"><UserRoundCheck :size="21" /></span><div><p>HUMAN REVIEW</p><h2 id="review-title">提交人工复核意见</h2></div></div><button class="icon-button" @click="reviewOpen = false"><X :size="19" /></button></header>
-            <div class="modal-risk-summary"><AlertTriangle :size="19" /><p>当前任务风险等级为 <strong>{{ task.risk || '待判定' }}</strong>，识别异常 {{ task.anomalyCount ?? '—' }} 项。你的决定会写入审计日志，并作为 Agent 恢复执行的输入。</p></div>
-            <div class="decision-options">
-              <button :class="{ selected: reviewAction === 'APPROVE' }" @click="reviewAction = 'APPROVE'"><span><Check :size="18" /></span><div><strong>批准并继续</strong><small>确认风险已核对，允许 Agent 生成报告</small></div></button>
-              <button :class="{ selected: reviewAction === 'REJECT', reject: true }" @click="reviewAction = 'REJECT'"><span><X :size="18" /></span><div><strong>拒绝并终止</strong><small>任务进入 CANCELLED，保留当前执行现场</small></div></button>
-            </div>
-            <label class="review-comment"><span>复核意见 <b>必填</b></span><textarea v-model="reviewComment" rows="4"></textarea><small>{{ reviewComment.length }} / 1000</small></label>
-            <div class="review-audit-note"><Fingerprint :size="16" /><span>操作将记录当前用户、时间、任务版本与 Correlation ID</span></div>
-            <footer><button class="button button--secondary" @click="reviewOpen = false">取消</button><button class="button button--primary" :disabled="!reviewComment.trim() || actionLoading" @click="submitReview"><LoaderCircle v-if="actionLoading" class="spin" :size="16" />确认提交 <ArrowRight v-if="!actionLoading" :size="16" /></button></footer>
-          </section>
-        </div>
-      </Transition>
-    </Teleport>
   </div>
 </template>

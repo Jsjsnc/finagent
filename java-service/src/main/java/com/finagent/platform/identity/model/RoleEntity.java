@@ -27,6 +27,9 @@ public class RoleEntity {
     @Column(nullable = false, length = 128)
     private String name;
 
+    @Column(length = 255)
+    private String description;
+
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
             name = "role_permissions",
@@ -41,8 +44,11 @@ public class RoleEntity {
         return code;
     }
 
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+
     public Set<PermissionEntity> getPermissions() {
         return Set.copyOf(permissions);
     }
 }
-

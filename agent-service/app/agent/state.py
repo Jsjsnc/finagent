@@ -25,6 +25,7 @@ class AgentState(TypedDict, total=False):
     report_ref: str
     risk_level: str
     audit_passed: bool
+    manual_review_required: bool
     wait_reason: str | None
     attempts: dict[str, int]
     retry_counts: dict[str, int]

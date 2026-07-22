@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
 
 from app.schemas.agent import AgentRunResponse, ToolCallListResponse
-from app.schemas.tooling import GeneratedReportData
+from app.schemas.tooling import GeneratedReportData, ReviewContextData
 from app.services.agent_runs import (
     AgentRunConflictError,
     AgentRunNotFoundError,
@@ -48,7 +48,9 @@ def get_agent_run(run_id: str, request: Request) -> AgentRunResponse:
 async def resume_agent_run(
     run_id: str,
     request: Request,
-    action: Annotated[Literal["APPROVE", "REJECT", "REPLACE_FILE"], Form()],
+    action: Annotated[
+        Literal["APPROVE", "REJECT", "REPLACE_FILE", "COMPLETE_REVIEW"], Form()
+    ],
     reviewer: Annotated[str, Form(min_length=1, max_length=100)],
     comment: Annotated[str | None, Form(max_length=500)] = None,
     sheet_name: Annotated[str | None, Form()] = None,
@@ -94,3 +96,11 @@ def get_agent_report(run_id: str, request: Request) -> GeneratedReportData:
         raise HTTPException(status_code=404, detail=str(exception)) from exception
     except AgentRunConflictError as exception:
         raise HTTPException(status_code=409, detail=str(exception)) from exception
+
+
+@router.get("/{run_id}/review-context", response_model=ReviewContextData)
+def get_agent_review_context(run_id: str, request: Request) -> ReviewContextData:
+    try:
+        return get_agent_run_service(request).get_review_context(run_id)
+    except AgentRunNotFoundError as exception:
+        raise HTTPException(status_code=404, detail=str(exception)) from exception

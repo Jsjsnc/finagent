@@ -7,7 +7,7 @@
 - Agent 是否选择了正确工具并按正确顺序执行？
 - 财务字段、格式和规则异常是否被正确识别？
 - 可重试故障是否在限制内恢复，重试耗尽后是否保留结构化错误？
-- 高风险任务是否进入人工节点，批准、拒绝和上传修正版后是否走到正确终态？
+- 合规异常任务是否带着原始定位、历史与制度上下文进入人工节点，逐项复核、拒绝和上传修正版后是否走到正确终态？
 
 本数据集只定义输入、故障注入和标准答案，不包含成功率、准确率、耗时或成本等评测结果。所有公开指标必须在 Phase 6B 真实执行 Agent 后生成。
 
@@ -16,9 +16,9 @@
 - 机器可读的唯一来源：`data/evaluation/dataset-v1.json`
 - 人类可读的审阅目录：`data/evaluation/finagent-evaluation-dataset-v1.xlsx`
 - 数据集 ID：`finagent-expense-audit-eval-v1`
-- 版本：`1.0.0`
+- 版本：`1.1.0`
 - 固定种子：`20260721`
-- 生成日期：`2026-07-21`
+- 生成日期：`2026-07-22`
 
 Excel 工作簿由 JSON 生成，不作为第二份可独立修改的标准答案。评测逻辑应始终加载 JSON，并先通过 Pydantic 契约校验。
 
@@ -42,9 +42,9 @@ Excel 工作簿由 JSON 生成，不作为第二份可独立修改的标准答�
 | `normal_file` | 3 | 低风险任务跳过不必要工具并生成报告 |
 | `missing_fields` | 3 | 缺列或必填值为空时暂停并请求修正 |
 | `format_errors` | 2 | 非法金额或日期不能进入分析阶段 |
-| `duplicate_data` | 3 | 重复单号、重复发票和人工复核 |
-| `abnormal_amount` | 3 | 高金额、零金额和负金额规则 |
-| `policy_conflict` | 3 | 历史查询、制度检索和解释链路 |
+| `duplicate_data` | 3 | 重复单号、重复发票、疑似拆分和人工复核 |
+| `abnormal_amount` | 3 | 分类限额、零金额和负金额规则 |
+| `policy_conflict` | 3 | 无有效发票、超期/日期冲突、历史与制度解释链路 |
 | `tool_timeout` | 2 | 解析超时后的恢复与重试耗尽 |
 | `database_query_failure` | 2 | 历史查询失败后的恢复与重试耗尽 |
 | `high_risk_human_review` | 3 | 批准、拒绝和上传修正版 |
@@ -80,7 +80,7 @@ case_id + scenario + title
 - 每个案例引用的工具路径别名必须存在。
 - `WAITING_FOR_HUMAN` 必须包含等待原因且不能预设已完成动作。
 - `CANCELLED` 必须来自人工 `REJECT`。
-- `APPROVE` 和 `REPLACE_FILE` 必须到达 `COMPLETED`。
+- `COMPLETE_REVIEW` 和 `REPLACE_FILE` 必须到达 `COMPLETED`。
 - `FAILED` 必须包含最终 `error_code`，且不得声称已经生成报告。
 - 故障次数、最大重试次数、工具调用次数和最终状态必须一致。
 
@@ -93,6 +93,11 @@ case_id + scenario + title
 - `DUPLICATE_INVOICE_NUMBER`
 - `HIGH_AMOUNT`
 - `EXPENSE_AFTER_SUBMISSION`
+- `NO_VALID_INVOICE`
+- `OVERDUE_SUBMISSION`
+- `EXPENSE_LIMIT_EXCEEDED`
+- `NON_POSITIVE_AMOUNT`
+- `SUSPECTED_SPLIT_REIMBURSEMENT`
 
 `expected.error_code` 只保存重试耗尽后的最终执行错误，例如 `TRANSIENT_TOOL_ERROR`。
 
@@ -120,7 +125,7 @@ fault_injection
 
 数据集覆盖三类人工行为：
 
-- `APPROVE`：批准高风险任务，从 checkpoint 继续生成报告。
+- `COMPLETE_REVIEW`：对每个 finding 提交 `CONFIRMED` 或 `FALSE_POSITIVE`，从 checkpoint 继续生成报告。
 - `REJECT`：拒绝继续，任务到达 `CANCELLED` 并保留执行现场。
 - `REPLACE_FILE`：提交新文件版本，重新执行解析和校验；原文件仍保留。
 

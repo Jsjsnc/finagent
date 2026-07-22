@@ -156,6 +156,57 @@ export interface AgentToolCallListDto {
   items: AgentToolCallDto[]
 }
 
+export interface AgentFindingDto {
+  code: string
+  severity: 'INFO' | 'WARNING' | 'ERROR' | 'BLOCKER'
+  message: string
+  rowNumber: number | null
+  field: string | null
+  value: unknown
+  findingId: string | null
+  sheetName: string | null
+  cellReference: string | null
+  relatedRows: number[]
+  expectedValue: unknown
+}
+
+export interface AgentReviewContextDto {
+  fileName: string
+  fileSha256: string
+  parsed: {
+    sheetName: string
+    sourceColumns: string[]
+    columns: string[]
+    rows: Array<{ sourceRow: number; values: Record<string, unknown> }>
+  } | null
+  validationIssues: AgentFindingDto[]
+  findings: AgentFindingDto[]
+  history: {
+    records: Array<{
+      taskId: number
+      taskName: string
+      riskLevel: RiskLevel | null
+      finalState: string
+      reportVersion: number
+      totalAmount: number
+      anomalyCount: number
+      completedAt: string
+    }>
+  } | null
+  policy: {
+    citations: Array<{
+      citationId: string
+      policyId: string
+      policyTitle: string
+      sectionId: string
+      sectionTitle: string
+      excerpt: string
+      score: number
+    }>
+  } | null
+  explanation: { summary: string } | null
+}
+
 export interface ReportEvidenceDto {
   sequence: number
   evidenceType: string
@@ -201,10 +252,71 @@ export interface HumanReviewResponseDto {
   id: number
   taskId: number
   commandMessageId: string
-  action: 'APPROVE' | 'REJECT'
+  action: 'APPROVE' | 'REJECT' | 'COMPLETE_REVIEW'
   comment: string
   reviewerId: number
   reviewerName: string
   correlationId: string
   createdAt: string
+}
+
+export interface PolicyVersionDto {
+  id: number
+  versionNumber: number
+  contentMarkdown: string
+  effectiveFrom: string | null
+  expiresOn: string | null
+  changeSummary: string | null
+  createdBy: number
+  createdByName: string
+  createdAt: string
+}
+
+export interface PolicyDocumentDto {
+  id: number
+  policyCode: string
+  title: string
+  category: string
+  status: 'DRAFT' | 'PUBLISHED' | 'INACTIVE'
+  currentVersionNumber: number
+  version: number
+  createdAt: string
+  updatedAt: string
+  versions: PolicyVersionDto[]
+}
+
+export interface ComplianceSettingDto {
+  key: string
+  displayName: string
+  value: string
+  valueType: 'INTEGER' | 'DECIMAL' | 'STRING'
+  description: string | null
+  updatedBy: number | null
+  updatedByName: string | null
+  version: number
+  updatedAt: string
+}
+
+export interface AccessPermissionDto {
+  code: string
+  name: string
+  description: string | null
+}
+
+export interface AccessRoleDto {
+  id: number
+  code: string
+  name: string
+  description: string | null
+  permissions: AccessPermissionDto[]
+}
+
+export interface AccessUserDto {
+  id: number
+  username: string
+  displayName: string
+  email: string | null
+  status: string
+  roles: string[]
+  version: number
 }

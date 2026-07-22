@@ -13,6 +13,7 @@ from app.agent.repository import AgentRunRepository
 from app.agent.tools import AgentToolExecutor
 from app.agent.workflow import build_agent_workflow
 from app.core.config import Settings
+from app.integration.java_compliance_client import JavaComplianceClient
 from app.integration.java_history_client import JavaHistoryClient
 from app.llm.provider import build_narrative_provider
 from app.schemas.agent import (
@@ -21,7 +22,16 @@ from app.schemas.agent import (
     ToolCallListResponse,
     ToolCallResponse,
 )
-from app.schemas.tooling import GeneratedReportData, ToolResult
+from app.schemas.tooling import (
+    ExplanationData,
+    GeneratedReportData,
+    HistoryQueryData,
+    ParsedDataset,
+    PolicyRetrievalData,
+    ReviewContextData,
+    RuleDetectionData,
+    ToolResult,
+)
 from app.tools.expense_schema import ExpenseAuditPolicy, ParseLimits
 from app.tools.retrieve_policy import PolicyKnowledgeBase
 
@@ -89,6 +99,10 @@ class AgentRunService:
                 base_url=settings.llm_base_url,
                 api_key=settings.llm_api_key,
                 model=settings.llm_model,
+            ),
+            compliance_client=JavaComplianceClient(
+                base_url=settings.java_service_base_url,
+                service_token=settings.internal_service_token,
             ),
         )
         return cls(
@@ -175,6 +189,7 @@ class AgentRunService:
         action: str,
         reviewer: str,
         comment: str | None = None,
+        finding_decisions: list[dict[str, str | None]] | None = None,
         replacement_content: bytes | None = None,
         replacement_file_name: str | None = None,
         sheet_name: str | None = None,
@@ -188,6 +203,7 @@ class AgentRunService:
             "action": action,
             "reviewer": reviewer,
             "comment": comment,
+            "finding_decisions": finding_decisions or [],
         }
         if wait_reason == "DATA_CORRECTION_REQUIRED":
             if action == "REJECT":
@@ -208,9 +224,11 @@ class AgentRunService:
                 )
             else:
                 raise AgentRunValidationError("Data correction accepts only REPLACE_FILE or REJECT")
-        elif wait_reason == "HIGH_RISK_REVIEW":
-            if action not in {"APPROVE", "REJECT"}:
-                raise AgentRunValidationError("High-risk review accepts only APPROVE or REJECT")
+        elif wait_reason in {"HIGH_RISK_REVIEW", "COMPLIANCE_REVIEW_REQUIRED"}:
+            if action not in {"APPROVE", "REJECT", "COMPLETE_REVIEW"}:
+                raise AgentRunValidationError(
+                    "Compliance review accepts COMPLETE_REVIEW, APPROVE or REJECT"
+                )
             if replacement_content is not None:
                 raise AgentRunValidationError("High-risk review does not accept a replacement file")
         else:  # pragma: no cover - persistence invariant
@@ -262,6 +280,35 @@ class AgentRunService:
         if result.data is None:  # pragma: no cover - workflow invariant
             raise AgentRunConflictError("Generated report artifact has no data")
         return result.data
+
+    def get_review_context(self, run_id: str) -> ReviewContextData:
+        row = self._required_run(run_id)
+        values = self._state_values(row["thread_id"])
+        parsed_result = self._artifact_result(values.get("parsed_ref"), ParsedDataset)
+        validation_result = self._artifact_result(
+            values.get("artifacts", {}).get("validate_schema"),
+            Any,
+        )
+        anomaly_result = self._artifact_result(values.get("anomaly_ref"), RuleDetectionData)
+        return ReviewContextData(
+            file_name=values.get("file_name") or row["file_name"],
+            file_sha256=values.get("file_sha256") or row["file_sha256"],
+            parsed=parsed_result.data if parsed_result else None,
+            validation_issues=validation_result.issues if validation_result else [],
+            findings=anomaly_result.issues if anomaly_result else [],
+            history=self._artifact_data(values.get("history_ref"), HistoryQueryData),
+            policy=self._artifact_data(values.get("policy_ref"), PolicyRetrievalData),
+            explanation=self._artifact_data(values.get("explanation_ref"), ExplanationData),
+        )
+
+    def _artifact_result(self, reference: str | None, model: Any) -> ToolResult[Any] | None:
+        if not reference:
+            return None
+        return ToolResult[model].model_validate(self.artifacts.read_json(reference))
+
+    def _artifact_data(self, reference: str | None, model: Any) -> Any:
+        result = self._artifact_result(reference, model)
+        return result.data if result else None
 
     def close(self) -> None:
         self.repository.close()

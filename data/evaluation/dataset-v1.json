@@ -1,6 +1,6 @@
 {
   "dataset_id": "finagent-expense-audit-eval-v1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "seed": 20260721,
   "generated_on": "2026-07-21",
   "synthetic": true,
@@ -80,7 +80,10 @@
       "parse_excel",
       "validate_schema",
       "clean_data",
-      "detect_rule_anomalies"
+      "detect_rule_anomalies",
+      "query_history",
+      "retrieve_policy",
+      "generate_explanation"
     ],
     "data_wait": [
       "parse_excel",
@@ -158,7 +161,7 @@
         "sheet_name": "费用明细",
         "omit_columns": [],
         "rows": [
-          {"expense_id": "EV-N002", "employee_id": "EV-E002", "department": "销售部", "expense_date": "2026-07-03", "submission_date": "2026-07-04", "expense_type": "住宿费", "amount": 980.0, "invoice_number": "EV-FP-N002", "merchant": "合成酒店A", "currency": "CNY", "description": "正常低风险样本"}
+          {"expense_id": "EV-N002", "employee_id": "EV-E002", "department": "销售部", "expense_date": "2026-07-03", "submission_date": "2026-07-04", "expense_type": "住宿费", "amount": 480.0, "invoice_number": "EV-FP-N002", "merchant": "合成酒店A", "currency": "CNY", "description": "正常低风险样本"}
         ]
       },
       "fault_injection": null,
@@ -276,7 +279,7 @@
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：已核对重复单号并保留审计结论", "replacement_input": null},
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：已核对重复单号并保留审计结论", "replacement_input": null},
       "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "DUPLICATE_EXPENSE_ID", "count": 2}], "report_expected": true}
     },
     {
@@ -293,7 +296,7 @@
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：已核对重复发票", "replacement_input": null},
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：已核对重复发票", "replacement_input": null},
       "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "DUPLICATE_INVOICE_NUMBER", "count": 2}], "report_expected": true}
     },
     {
@@ -310,8 +313,8 @@
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "REJECT", "comment": "评测预设：双重重复风险拒绝继续", "replacement_input": null},
-      "expected": {"final_status": "CANCELLED", "stage": "ANALYZED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "DUPLICATE_EXPENSE_ID", "count": 2}, {"code": "DUPLICATE_INVOICE_NUMBER", "count": 2}], "report_expected": false}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "REJECT", "comment": "评测预设：双重重复风险拒绝继续", "replacement_input": null},
+      "expected": {"final_status": "CANCELLED", "stage": "POLICY_CHECKED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "DUPLICATE_EXPENSE_ID", "count": 2}, {"code": "DUPLICATE_INVOICE_NUMBER", "count": 2}], "report_expected": false}
     },
     {
       "case_id": "AMOUNT-001",
@@ -326,8 +329,8 @@
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：大额凭证核对完成", "replacement_input": null},
-      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": true, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "HIGH_AMOUNT", "count": 1}], "report_expected": true}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：大额凭证核对完成", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "HIGH_AMOUNT", "count": 1}, {"code": "EXPENSE_LIMIT_EXCEEDED", "count": 1}], "report_expected": true}
     },
     {
       "case_id": "AMOUNT-002",
@@ -342,7 +345,7 @@
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：保留不通过结论并生成报告", "replacement_input": null},
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：保留不通过结论并生成报告", "replacement_input": null},
       "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "NON_POSITIVE_AMOUNT", "count": 1}], "report_expected": true}
     },
     {
@@ -358,56 +361,56 @@
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "REJECT", "comment": "评测预设：负金额数据拒绝继续", "replacement_input": null},
-      "expected": {"final_status": "CANCELLED", "stage": "ANALYZED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "NON_POSITIVE_AMOUNT", "count": 1}], "report_expected": false}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "REJECT", "comment": "评测预设：负金额数据拒绝继续", "replacement_input": null},
+      "expected": {"final_status": "CANCELLED", "stage": "POLICY_CHECKED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "NON_POSITIVE_AMOUNT", "count": 1}], "report_expected": false}
     },
     {
       "case_id": "POLICY-001",
       "scenario": "policy_conflict",
-      "title": "未知费用类型",
+      "title": "未提供有效发票",
       "input": {
         "file_name": "policy_001.xlsx",
         "sheet_name": "费用明细",
         "omit_columns": [],
         "rows": [
-          {"expense_id": "EV-P001", "employee_id": "EV-E051", "department": "市场部", "expense_date": "2026-07-14", "submission_date": "2026-07-15", "expense_type": "项目推广费", "amount": 880.0, "invoice_number": "EV-FP-P001", "merchant": "合成推广服务商", "currency": "CNY", "description": "费用类型不在枚举"}
+          {"expense_id": "EV-P001", "employee_id": "EV-E051", "department": "市场部", "expense_date": "2026-07-14", "submission_date": "2026-07-15", "expense_type": "交通费", "amount": 188.0, "invoice_number": "无发票", "merchant": "合成出租车服务商", "currency": "CNY", "description": "未提供有效发票"}
         ]
       },
       "fault_injection": null,
-      "human_step": null,
-      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "MEDIUM", "audit_passed": true, "wait_reason": null, "tool_path": "medium_complete", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "report_expected": true}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：确认缺少有效发票并生成不通过报告", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "NO_VALID_INVOICE", "count": 1}], "report_expected": true}
     },
     {
       "case_id": "POLICY-002",
       "scenario": "policy_conflict",
-      "title": "费用日期晚于提交日期",
+      "title": "超过报销提交期限",
       "input": {
         "file_name": "policy_002.xlsx",
         "sheet_name": "费用明细",
         "omit_columns": [],
         "rows": [
-          {"expense_id": "EV-P002", "employee_id": "EV-E052", "department": "销售部", "expense_date": "2026-07-16", "submission_date": "2026-07-15", "expense_type": "差旅费", "amount": 1680.0, "invoice_number": "EV-FP-P002", "merchant": "合成差旅供应商", "currency": "CNY", "description": "日期顺序冲突"}
+          {"expense_id": "EV-P002", "employee_id": "EV-E052", "department": "销售部", "expense_date": "2026-05-01", "submission_date": "2026-06-15", "expense_type": "住宿费", "amount": 480.0, "invoice_number": "EV-FP-P002", "merchant": "合成酒店B", "currency": "CNY", "description": "费用发生45天后提交"}
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：确认日期冲突并生成不通过报告", "replacement_input": null},
-      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "EXPENSE_AFTER_SUBMISSION", "count": 1}], "report_expected": true}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：确认超期提交并生成不通过报告", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "MEDIUM", "audit_passed": false, "wait_reason": null, "tool_path": "medium_complete", "issues": [{"code": "OVERDUE_SUBMISSION", "count": 1}], "report_expected": true}
     },
     {
       "case_id": "POLICY-003",
       "scenario": "policy_conflict",
-      "title": "未知费用类型与日期冲突",
+      "title": "住宿费超限且费用日期异常",
       "input": {
         "file_name": "policy_003.xlsx",
         "sheet_name": "费用明细",
         "omit_columns": [],
         "rows": [
-          {"expense_id": "EV-P003", "employee_id": "EV-E053", "department": "采购部", "expense_date": "2026-07-18", "submission_date": "2026-07-17", "expense_type": "临时服务费", "amount": 3600.0, "invoice_number": "EV-FP-P003", "merchant": "合成服务商", "currency": "CNY", "description": "复合制度冲突"}
+          {"expense_id": "EV-P003", "employee_id": "EV-E053", "department": "采购部", "expense_date": "2026-07-18", "submission_date": "2026-07-17", "expense_type": "住宿费", "amount": 680.0, "invoice_number": "EV-FP-P003", "merchant": "合成酒店C", "currency": "CNY", "description": "住宿费超限且日期顺序冲突"}
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：复合冲突核对完成", "replacement_input": null},
-      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "EXPENSE_AFTER_SUBMISSION", "count": 1}, {"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "report_expected": true}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：确认超限和日期冲突并生成不通过报告", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "EXPENSE_AFTER_SUBMISSION", "count": 1}, {"code": "EXPENSE_LIMIT_EXCEEDED", "count": 1}], "report_expected": true}
     },
     {
       "case_id": "TIMEOUT-001",
@@ -454,8 +457,8 @@
         ]
       },
       "fault_injection": {"tool_name": "query_history", "exception": "ConnectionError", "failures_before_success": 1},
-      "human_step": null,
-      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "MEDIUM", "audit_passed": true, "wait_reason": null, "tool_path": "history_retry_recovered", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "report_expected": true}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：历史查询恢复后完成人工复核", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "MEDIUM", "audit_passed": false, "wait_reason": null, "tool_path": "history_retry_recovered", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "report_expected": true}
     },
     {
       "case_id": "DBFAIL-002",
@@ -471,23 +474,24 @@
       },
       "fault_injection": {"tool_name": "query_history", "exception": "ConnectionError", "failures_before_success": 3},
       "human_step": null,
-      "expected": {"final_status": "FAILED", "stage": "ANALYZED", "risk_level": "MEDIUM", "audit_passed": true, "wait_reason": null, "tool_path": "history_retry_exhausted", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "error_code": "TRANSIENT_TOOL_ERROR", "report_expected": false}
+      "expected": {"final_status": "FAILED", "stage": "ANALYZED", "risk_level": "MEDIUM", "audit_passed": false, "wait_reason": null, "tool_path": "history_retry_exhausted", "issues": [{"code": "UNKNOWN_EXPENSE_TYPE", "count": 1}], "error_code": "TRANSIENT_TOOL_ERROR", "report_expected": false}
     },
     {
       "case_id": "HUMAN-001",
       "scenario": "high_risk_human_review",
-      "title": "高金额人工批准",
+      "title": "疑似拆分报销人工复核",
       "input": {
         "file_name": "human_001.xlsx",
         "sheet_name": "费用明细",
         "omit_columns": [],
         "rows": [
-          {"expense_id": "EV-H001", "employee_id": "EV-E081", "department": "销售部", "expense_date": "2026-07-06", "submission_date": "2026-07-07", "expense_type": "差旅费", "amount": 22000.0, "invoice_number": "EV-FP-H001", "merchant": "合成差旅供应商", "currency": "CNY", "description": "高风险批准路径"}
+          {"expense_id": "EV-H001-A", "employee_id": "EV-E081", "department": "销售部", "expense_date": "2026-07-06", "submission_date": "2026-07-07", "expense_type": "餐饮费", "amount": 120.0, "invoice_number": "EV-FP-H001-A", "merchant": "合成餐厅A", "currency": "CNY", "description": "同一商户短期内第一笔餐饮费"},
+          {"expense_id": "EV-H001-B", "employee_id": "EV-E081", "department": "销售部", "expense_date": "2026-07-07", "submission_date": "2026-07-08", "expense_type": "餐饮费", "amount": 110.0, "invoice_number": "EV-FP-H001-B", "merchant": "合成餐厅A", "currency": "CNY", "description": "同一商户短期内第二笔餐饮费"}
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "APPROVE", "comment": "评测预设：人工批准并继续生成报告", "replacement_input": null},
-      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": true, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "HIGH_AMOUNT", "count": 1}], "report_expected": true}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "APPROVE", "comment": "评测预设：人工确认疑似拆分报销并生成报告", "replacement_input": null},
+      "expected": {"final_status": "COMPLETED", "stage": "REPORT_GENERATED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_approved", "issues": [{"code": "SUSPECTED_SPLIT_REIMBURSEMENT", "count": 2}], "report_expected": true}
     },
     {
       "case_id": "HUMAN-002",
@@ -502,8 +506,8 @@
         ]
       },
       "fault_injection": null,
-      "human_step": {"reason": "HIGH_RISK_REVIEW", "action": "REJECT", "comment": "评测预设：人工拒绝并保留执行现场", "replacement_input": null},
-      "expected": {"final_status": "CANCELLED", "stage": "ANALYZED", "risk_level": "HIGH", "audit_passed": true, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "HIGH_AMOUNT", "count": 1}], "report_expected": false}
+      "human_step": {"reason": "COMPLIANCE_REVIEW_REQUIRED", "action": "REJECT", "comment": "评测预设：人工拒绝并保留执行现场", "replacement_input": null},
+      "expected": {"final_status": "CANCELLED", "stage": "POLICY_CHECKED", "risk_level": "HIGH", "audit_passed": false, "wait_reason": null, "tool_path": "high_rejected", "issues": [{"code": "HIGH_AMOUNT", "count": 1}, {"code": "EXPENSE_LIMIT_EXCEEDED", "count": 1}], "report_expected": false}
     },
     {
       "case_id": "HUMAN-003",

@@ -107,6 +107,7 @@ class EvaluationToolExecutor(AgentToolExecutor):
     def detect_rule_anomalies(
         self,
         dataset: CleanedDataset,
+        organization_id: int | None = None,
     ) -> ToolResult[RuleDetectionData]:
         expected = self.prepared_inputs.get(dataset.file_name)
         self._record(
@@ -117,7 +118,7 @@ class EvaluationToolExecutor(AgentToolExecutor):
                 "non_empty_rows": bool(dataset.rows),
             },
         )
-        result = super().detect_rule_anomalies(dataset)
+        result = super().detect_rule_anomalies(dataset, organization_id)
         self._latest_anomaly = result
         return result
 
@@ -143,6 +144,7 @@ class EvaluationToolExecutor(AgentToolExecutor):
     def retrieve_policy(
         self,
         anomaly_codes: list[str],
+        organization_id: int | None = None,
     ) -> ToolResult[PolicyRetrievalData]:
         expected_codes = (
             Counter(issue.code for issue in self._latest_anomaly.issues)
@@ -156,7 +158,7 @@ class EvaluationToolExecutor(AgentToolExecutor):
                 "anomaly_codes": Counter(anomaly_codes) == expected_codes,
             },
         )
-        return super().retrieve_policy(anomaly_codes)
+        return super().retrieve_policy(anomaly_codes, organization_id)
 
     def generate_explanation(
         self,

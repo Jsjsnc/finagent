@@ -30,6 +30,12 @@ erDiagram
     AUDIT_TASKS ||--o{ AUDIT_REPORTS : produces
     AUDIT_REPORTS ||--|{ AUDIT_REPORT_EVIDENCE : cites
 
+    ORGANIZATIONS ||--o{ POLICY_DOCUMENTS : owns
+    POLICY_DOCUMENTS ||--|{ POLICY_VERSIONS : versions
+    USERS ||--o{ POLICY_VERSIONS : publishes
+    ORGANIZATIONS ||--o{ COMPLIANCE_SETTINGS : configures
+    USERS ||--o{ COMPLIANCE_SETTINGS : updates
+
     ORGANIZATIONS ||--o{ OPERATION_LOGS : audits
     USERS ||--o{ OPERATION_LOGS : acts
 
@@ -109,6 +115,7 @@ erDiagram
         bigint task_id FK_UK
         varchar command_message_id UK
         varchar action
+        mediumtext finding_decisions_json
         bigint reviewer_id FK
     }
     AUDIT_REPORTS {
@@ -125,6 +132,30 @@ erDiagram
         int sequence_no
         varchar evidence_type
         varchar source_ref
+    }
+    POLICY_DOCUMENTS {
+        bigint id PK
+        bigint organization_id FK
+        varchar policy_code
+        varchar status
+        int current_version_number
+    }
+    POLICY_VERSIONS {
+        bigint id PK
+        bigint policy_id FK
+        int version_number
+        mediumtext content_markdown
+        date effective_from
+        bigint created_by FK
+    }
+    COMPLIANCE_SETTINGS {
+        bigint id PK
+        bigint organization_id FK
+        varchar setting_key
+        varchar setting_value
+        varchar value_type
+        bigint updated_by FK
+        bigint version
     }
     OPERATION_LOGS {
         bigint id PK

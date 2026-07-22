@@ -1,15 +1,16 @@
 # FinAgent
 
-FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent 平台。项目采用 Java 业务平台与 Python Agent 服务分离的架构，围绕财务 Excel 文件实现可追踪、可恢复、可人工介入的审核流程。
+FinAgent 是一个基于 Spring Boot 与 LangGraph 的企业费用报销合规预审 Agent。它接收现有报销系统导出的待审核 Excel，识别票据、时效、限额、日期、金额、重复及拆分报销风险，并把原始单元格、历史对比、制度依据和人工复核结论组织成可审计报告。项目采用 Java 业务平台与 Python Agent 服务分离的架构，不负责员工申请、领导审批、付款或会计入账。
 
-> 当前阶段：Phase 6D — 公开展示截图、ER 图、演示脚本、证据摘要和仓库许可已完成。发布前主要待办是确认公开作者名、本人录制演示视频，以及 Docker Hub 网络恢复后的完整应用镜像复验。评测器已保存 24 条案例、139 条工具调用及 139 条参数检查原始记录，所有指标均来自实际运行。
+> 当前阶段：费用报销合规预审增强已完成真实浏览器与 Java/RabbitMQ/Python 端到端验收。公开作者名为陈逸林；发布前主要待办是本人录制演示视频，以及 Docker Hub 网络恢复后的完整应用镜像复验。评测器已保存 24 条案例、148 条工具调用及 148 条参数检查原始记录，所有指标均来自实际运行。
 
 ## 项目目标
 
-- 使用 Spring Boot 管理用户、权限、文件版本、审核任务、人工复核和审计日志。
+- 使用 Spring Boot 管理用户、RBAC、组织制度、合规参数、文件版本、审核任务、人工复核和审计日志。
 - 使用 FastAPI 与 LangGraph 实现受约束的 Agent 状态机和工具编排。
 - 通过 HTTP 与 RabbitMQ 完成 Java、Python 服务协作。
-- 使用合成数据评测工具选择、异常识别、失败恢复和人工介入效果。
+- 对无有效发票、超期提交、分类限额、异常日期、非正金额、重复报销和疑似拆分报销进行可定位的规则预审。
+- 使用合成数据评测工具选择、参数传递、异常识别、失败恢复和人工介入效果。
 - 提供可运行、可测试、可部署、可公开展示的完整求职作品。
 
 ## 界面预览
@@ -22,7 +23,7 @@ FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent �
 | --- | --- |
 | [查看截图](docs/assets/screenshots/02-agent-trace.png) | [查看截图](docs/assets/screenshots/03-audit-report.png) |
 
-## 计划技术栈
+## 技术栈
 
 | 层次 | 技术 |
 | --- | --- |
@@ -30,7 +31,7 @@ FinAgent 是一个基于 Spring Boot 与 LangGraph 的财务数据审核 Agent �
 | Python Agent 服务 | Python 3.11+、FastAPI、LangGraph、pandas、openpyxl |
 | 前端 | Vue 3、TypeScript、Vue Router、Lucide、Vite |
 | 部署 | Docker、Docker Compose |
-| 测试 | JUnit 5、pytest、Vitest，后续加入 Testcontainers 与 Playwright |
+| 测试 | JUnit 5、pytest、Vitest、固定合成评测集、真实浏览器验收 |
 
 ## 仓库结构
 
@@ -64,8 +65,12 @@ finagent/
 - Java 发起 Agent 执行：`POST http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution`
 - Java 查询 Agent 执行：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution`
 - Java 查询 Agent 工具轨迹：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution/tool-calls`
+- Java 查询原始行与逐项复核上下文：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/agent-execution/review-context`
 - Java 提交人工复核：`POST http://localhost:8080/api/v1/audit-tasks/{taskId}/human-reviews`
 - Java 查询最新报告：`GET http://localhost:8080/api/v1/audit-tasks/{taskId}/reports/latest`
+- Java 制度目录与版本：`GET/POST http://localhost:8080/api/v1/policies`、`POST /api/v1/policies/{policyId}/versions`
+- Java 合规参数：`GET http://localhost:8080/api/v1/system-settings/compliance`、`PUT /api/v1/system-settings/compliance/{key}`
+- Java 用户角色与权限矩阵：`GET http://localhost:8080/api/v1/access-management/users|roles`
 - Java Swagger：`http://localhost:8080/swagger-ui.html`
 - Python：`GET http://localhost:8000/api/v1/health`
 - Python Excel 解析：`POST http://localhost:8000/api/v1/tools/parse-excel`
@@ -126,13 +131,13 @@ UPLOADED -> PARSED -> VALIDATED -> ANALYZED
          -> POLICY_CHECKED -> REPORT_GENERATED -> COMPLETED
 ```
 
-高风险真实分支为 `ANALYZED → WAITING_FOR_HUMAN → POLICY_CHECKED → REPORT_GENERATED → COMPLETED`。前端状态机以持久化状态历史为准，不使用固定数组伪造执行顺序。需要补充数据时同样可以进入 `WAITING_FOR_HUMAN`；不可恢复错误和主动终止分别进入 `FAILED`、`CANCELLED`。
+无异常任务在生成解释和报告后直接完成。发现合规异常时，Agent 先查询同组织历史审核、检索已发布制度并生成风险说明，再进入 `WAITING_FOR_HUMAN/COMPLIANCE_REVIEW_REQUIRED`；复核人必须查看只读 Excel 行与高亮单元格，对每项异常标记 `CONFIRMED` 或 `FALSE_POSITIVE`，提交后从 checkpoint 继续生成报告。前端状态机以持久化状态历史为准，不使用固定数组伪造执行顺序。需要补充数据时同样可以进入 `WAITING_FOR_HUMAN`；不可恢复错误和主动终止分别进入 `FAILED`、`CANCELLED`。
 
 Python 数据工具当前只接受 `.xlsx`，单文件默认上限 10 MiB、单工作表默认上限 20,000 行。中文和英文表头会映射为稳定的内部字段；所有清洗在内存副本上完成，并保留原文件 SHA-256、来源行号和逐项变更记录。组合预览在结构校验失败时停止，不会继续执行清洗和异常检测。
 
-Agent Run 会把上传文件保存为不可覆盖的内容寻址副本，LangGraph State 只保存受控文件引用和 SHA-256。正常数据自动经过解析、校验、清洗和规则检测；缺失字段会进入 `DATA_CORRECTION_REQUIRED`，上传修正版后从 checkpoint 恢复；高风险数据会进入 `HIGH_RISK_REVIEW`。低风险路径跳过历史查询和制度检索，直接解释并生成报告；中高风险路径才执行 `query_history → retrieve_policy → generate_explanation → generate_report`。可重试系统异常默认最多重试 2 次，结构或业务错误不重试。Java 任务状态仍是业务事实来源，Python Run 状态只描述工作流执行生命周期。
+Agent Run 会把上传文件保存为不可覆盖的内容寻址副本，LangGraph State 只保存受控文件引用和 SHA-256。数据依次经过解析、校验、非破坏性清洗和规则检测；缺失字段进入 `DATA_CORRECTION_REQUIRED`，上传修正版后从 checkpoint 恢复。无异常路径跳过历史查询和制度检索，直接生成解释与报告；存在异常时执行 `query_history → retrieve_policy → generate_explanation`，随后以 `COMPLIANCE_REVIEW_REQUIRED` 暂停，人工逐项复核后再执行 `generate_report`。可重试系统异常默认最多重试 2 次，结构或业务错误不重试。Java 任务状态仍是业务事实来源，Python Run 状态只描述工作流执行生命周期。
 
-`retrieve_policy` 当前使用仓库内合成制度的可引用段落检索；接口边界允许后续替换为独立 RAG 服务。解释与报告通过 `NarrativeProvider` 统一接口生成：默认 `mock` 是可复现的离线模板；配置 `LLM_PROVIDER=openai-compatible`、模型地址、密钥和模型名后才调用真实模型。mock 结果不会冒充大模型评测结果。
+`retrieve_policy` 优先通过 Java 内部接口读取当前组织制度中心的已发布、不可变版本，并按异常类型返回条款级引用；Java 不可用时才使用仓库内合成制度作为本地开发回退。接口边界允许后续替换为独立 RAG 服务。解释与报告通过 `NarrativeProvider` 统一接口生成：默认 `mock` 是可复现的离线模板；配置 `LLM_PROVIDER=openai-compatible`、模型地址、密钥和模型名后才调用真实模型。mock 结果不会冒充大模型评测结果。
 
 Java发起Agent执行时，会在同一数据库事务中写入`agent_executions`和`integration_outbox`。后台发布器把版本化请求事件发送到RabbitMQ；Python使用内部服务令牌从Java下载指定的不可变文件版本，校验SHA-256后运行LangGraph，并把结果事件发回Java。Java使用`integration_inbox`去重结果消息。高风险复核决定和恢复命令同样在一个 Java 事务中写入`human_reviews`与Outbox；Python从原 checkpoint 继续，最终报告按版本写入`audit_reports`与`audit_report_evidence`。消息采用至少一次投递语义，双方通过稳定消息ID实现幂等，而不是声称无法保证的绝对“只投递一次”。
 
@@ -166,13 +171,13 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe --cov=app
 ```
 
-当前实际全量结果：Java `64 tests` 全部通过；Python `34 passed`；Python Ruff 和 Docker Compose 配置校验通过。此前覆盖率运行结果为应用代码 `89%`，本阶段没有重新生成覆盖率数字，因此不把旧覆盖率冒充为当前结果。真实 MySQL/RabbitMQ 高风险联调已完成：8 个工具全部成功，任务经过人工暂停与恢复后到达 `COMPLETED/REPORT_GENERATED`，报告版本和 5 条证据成功落库，两个消息队列最终均为 0。应用镜像构建仍未重新完成，因此不记为构建成功。
+2026-07-22 当前实际全量结果：Java `68 tests` 全部通过；Python `40 tests` 全部通过且 Ruff 通过；前端 Vitest `9 tests` 通过，`vue-tsc` 与 Vite 生产构建成功。此前覆盖率运行结果为应用代码 `89%`，本阶段没有重新生成覆盖率数字，因此不把旧覆盖率冒充为当前结果。真实 MySQL/RabbitMQ 合规预审联调已完成：8 个工具全部成功，检出 9 个预设异常单元格并引用 3 条组织制度，9 条人工 finding 结论成功传入 checkpoint，任务到达 `COMPLETED/REPORT_GENERATED`。应用镜像构建仍未重新完成，因此不记为构建成功。
 
 Phase 6C 的独立部署验收使用单独 Compose 项目、端口和数据卷启动 MySQL 8.4、Redis 7.4 与 RabbitMQ 4，三项健康检查均为 healthy。前端入口、前端到 Java 代理、Java Actuator、Java OpenAPI、Python 健康接口和 Python OpenAPI 共 6 项检查均返回 HTTP 200。高风险合成文件通过 Outbox、RabbitMQ 和 LangGraph 到达 `WAITING_FOR_HUMAN`，批准后恢复至 `COMPLETED/REPORT_GENERATED`；7 个 Flyway 迁移成功，Outbox 4 条消息全部发布，Inbox 4 条消息完成去重落库，最终两条业务队列积压均为 0。结构化原始证据见 [`data/deployment/phase6c-host-smoke.json`](data/deployment/phase6c-host-smoke.json)。这次结果使用宿主机应用进程，不等同于完整应用镜像已验收。
 
 Phase 6A 的实际验证结果：评测契约 `6 passed`；JSON 包含 24 个唯一案例并覆盖 9 类必选场景；Excel 的 4 项质量门禁均为 `PASS`；导出后重新导入确认 6 个工作表存在，公式错误扫描为 0，并完成逐表视觉检查。上述结果验证的是评测题库质量，不是 Agent 成功率或准确率。
 
-Phase 6B 的首次实际 mock 基线：24/24 个案例终态匹配，24/24 条工具路径匹配，139/139 次工具参数检查通过；业务异常 TP=25、FP=0、FN=0；4/4 个故障案例达到预期结果，其中 2/2 个可恢复故障在限制内恢复；高风险人工介入 TP=10、TN=14、FP=0、FN=0。平均审核时间 387.413 ms，中位数 351.722 ms，P95 911.984 ms。外部计费模型调用 0，非计费模板叙事调用 28，模型成本为 ¥0。
+最新实际 mock 基线（数据集 v1.1.0）：24/24 个案例终态匹配，24/24 条工具路径匹配，148/148 次工具参数检查通过；业务异常 TP=28、FP=0、FN=0；4/4 个故障案例达到预期结果，其中 2/2 个可恢复故障在限制内恢复；高风险人工介入 TP=12、TN=12、FP=0、FN=0。平均审核时间 588.854 ms，中位数 635.553 ms，P95 716.427 ms。外部计费模型调用 0，非计费模板叙事调用 31，模型成本为 ¥0。
 
 这些 100% 数值只表示当前确定性实现与 24 条固定合成回归标准答案一致，不代表真实企业数据准确率、未知数据泛化能力或真实大模型推理准确率。本次耗时只覆盖本地 Python Agent 工作流，不包含 Java、RabbitMQ、容器网络和外部模型延迟。原始结果和完整口径见 [`docs/evaluation/mock-baseline-v1.md`](docs/evaluation/mock-baseline-v1.md)。
 
@@ -184,7 +189,7 @@ cd agent-service
   --output-dir ..\outputs\evaluation\local-rerun
 ```
 
-前端 Phase 5B 的实际验证结果：Vitest `9 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `177.02 kB`（gzip `64.49 kB`）、CSS `51.79 kB`（gzip `10.73 kB`）。真实 JWT 登录、路由守卫、3 条任务、3 个文件/4 个不可变版本、13 条审计日志、8 条工具轨迹、5 条证据和持久化报告均完成浏览器联调，控制台无 warning/error。页面展示的任务数量、金额和工具耗时来自本次真实运行数据，但仍不是 Phase 6 专项评测指标。
+前端 2026-07-22 的实际验证结果：Vitest `9 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `200.07 kB`（gzip `71.74 kB`）、CSS `64.33 kB`（gzip `12.73 kB`）。真实浏览器已验收 JWT 登录、制度中心、8 项合规设置、ADMIN 10 项权限、8 条工具轨迹、Excel 只读预览、9 个异常单元格高亮、Agent 风险/历史/制度说明和可打印报告，控制台无 warning/error。页面展示的数据来自本次真实运行，但不等同于生产环境指标。
 
 真实高风险联调可在服务启动后复现：
 
@@ -212,7 +217,7 @@ npm test
 npm run build
 ```
 
-前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。展示材料已经整理完成；发布前按清单补齐全容器 smoke test、本人演示视频和 GitHub 页面复核。
+前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹和逐项复核上下文都通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。制度中心支持首次建档和新增不可变版本；任务详情支持原始 Excel 只读预览、异常单元格高亮、Agent 风险/历史/制度说明、逐项人工结论以及打印或另存 PDF。展示材料已经整理完成；发布前按清单补齐全容器 smoke test、本人演示视频和 GitHub 页面复核。
 
 ## 开发原则
 
@@ -254,6 +259,7 @@ npm run build
 - [求职作品证据摘要](docs/release/portfolio-evidence.md)
 - [公开发布清单](docs/release/github-release-checklist.md)
 - [公开展示收尾开发记录](docs/development-log/2026-07-21-phase-6d-public-showcase.md)
+- [费用报销合规预审增强开发记录](docs/development-log/2026-07-22-phase-7-expense-compliance.md)
 
 ## 使用许可
 

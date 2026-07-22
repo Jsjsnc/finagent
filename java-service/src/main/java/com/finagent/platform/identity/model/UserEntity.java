@@ -124,5 +124,11 @@ public class UserEntity {
     public Set<RoleEntity> getRoles() {
         return Set.copyOf(roles);
     }
-}
 
+    public long getVersion() { return version; }
+
+    public void replaceRoles(Set<RoleEntity> nextRoles) {
+        roles.clear();
+        roles.addAll(nextRoles);
+    }
+}

@@ -90,6 +90,10 @@ class AgentRequestHandler:
                 action=request.action,
                 reviewer=request.reviewer_name,
                 comment=request.comment,
+                finding_decisions=[
+                    item.model_dump(mode="json")
+                    for item in request.finding_decisions
+                ],
             )
             result = self._from_run(
                 command_message_id=request.message_id,

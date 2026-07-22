@@ -39,6 +39,9 @@ public class HumanReviewEntity {
     @Column(length = 1000)
     private String comment;
 
+    @Column(name = "finding_decisions_json", columnDefinition = "MEDIUMTEXT")
+    private String findingDecisionsJson;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "reviewer_id", nullable = false)
     private UserEntity reviewer;
@@ -58,6 +61,7 @@ public class HumanReviewEntity {
             String commandMessageId,
             HumanReviewAction action,
             String comment,
+            String findingDecisionsJson,
             UserEntity reviewer,
             String correlationId) {
         HumanReviewEntity review = new HumanReviewEntity();
@@ -65,9 +69,27 @@ public class HumanReviewEntity {
         review.commandMessageId = commandMessageId;
         review.action = action;
         review.comment = comment;
+        review.findingDecisionsJson = findingDecisionsJson;
         review.reviewer = reviewer;
         review.correlationId = correlationId;
         return review;
+    }
+
+    public static HumanReviewEntity create(
+            AuditTaskEntity task,
+            String commandMessageId,
+            HumanReviewAction action,
+            String comment,
+            UserEntity reviewer,
+            String correlationId) {
+        return create(
+                task,
+                commandMessageId,
+                action,
+                comment,
+                "[]",
+                reviewer,
+                correlationId);
     }
 
     public Long getId() { return id; }
@@ -75,6 +97,7 @@ public class HumanReviewEntity {
     public String getCommandMessageId() { return commandMessageId; }
     public HumanReviewAction getAction() { return action; }
     public String getComment() { return comment; }
+    public String getFindingDecisionsJson() { return findingDecisionsJson; }
     public UserEntity getReviewer() { return reviewer; }
     public String getCorrelationId() { return correlationId; }
     public Instant getCreatedAt() { return createdAt; }
