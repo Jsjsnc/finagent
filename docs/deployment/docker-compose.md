@@ -87,4 +87,13 @@ npm run dev -- --port 15173
 - Agent 从 Java 制度中心引用 `E2E-EXPENSE-POLICY#S1/#S5/#S4`，并读取 8 个组织级合规参数。
 - 人工提交 `COMPLETE_REVIEW` 和 9 条 finding 结论后，任务从 checkpoint 恢复到 `COMPLETED/REPORT_GENERATED`。
 - 最终报告包含异常、历史、制度和人工复核证据；浏览器验收确认 Excel 只读预览、9 个高亮单元格、三类 Agent 说明和“打印 / 保存 PDF”入口可用，控制台无 error/warn。
-- Docker Hub TLS 超时限制仍然存在，因此本次继续采用“容器基础设施 + 宿主机应用进程”的验收口径，不宣称完整应用镜像已复验。
+- 当日 Docker Hub TLS 超时限制仍然存在，因此该阶段采用“容器基础设施 + 宿主机应用进程”的验收口径；该镜像构建限制已在下方 2026-07-26 复验中解除。
+
+## 2026-07-26 完整应用镜像复验
+
+- 执行 `docker compose up -d --build` 成功，Java、Python 和 Vue/Nginx 三个应用镜像全部构建完成。
+- MySQL、Redis、RabbitMQ、Java、Python 和前端六个服务全部进入 `healthy`。
+- 前端入口、前端到 Java 代理、Java Actuator、Java OpenAPI、Python 健康接口和 Python OpenAPI 共六个入口均返回 HTTP 200。
+- Java JUnit 68/68、Python pytest 40/40、Ruff 和前端 Vitest 11/11 全部通过；前端 `vue-tsc` 与 Vite 生产构建成功。
+- 本地环境将 Java 宿主机端口覆盖为 `18080`，不改变容器内部 `java-service:8080` 通信。
+- 本次没有从未提交配置中取得管理员明文密码，因此没有重新执行需要登录的完整高风险业务 smoke；2026-07-21/22 已保存的真实异步暂停、人工恢复和报告持久化证据继续有效。公开表述必须区分“当前镜像及健康入口已验收”和“当前镜像的登录业务 smoke 待复跑”。

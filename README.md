@@ -1,8 +1,8 @@
 # FinAgent
 
-FinAgent 是一个基于 Spring Boot 与 LangGraph 的企业费用报销合规预审 Agent。它接收现有报销系统导出的待审核 Excel，识别票据、时效、限额、日期、金额、重复及拆分报销风险，并把原始单元格、历史对比、制度依据和人工复核结论组织成可审计报告。项目采用 Java 业务平台与 Python Agent 服务分离的架构，不负责员工申请、领导审批、付款或会计入账。
+FinAgent 是一个基于 Spring Boot 与 LangGraph 的企业费用报销合规预审 Agent。它接收现有报销系统导出的待审核 Excel，识别票据、时效、限额、日期、金额、重复及拆分报销风险，并把原始单元格、制度依据和人工复核结论组织成可审计报告。项目采用 Java 业务平台与 Python Agent 服务分离的架构，不负责员工申请、领导审批、付款或会计入账。
 
-> 当前阶段：费用报销合规预审增强已完成真实浏览器与 Java/RabbitMQ/Python 端到端验收。公开作者名为陈逸林；发布前主要待办是本人录制演示视频，以及 Docker Hub 网络恢复后的完整应用镜像复验。评测器已保存 24 条案例、148 条工具调用及 148 条参数检查原始记录，所有指标均来自实际运行。
+> 当前阶段：核心功能、三端全量测试、完整应用镜像构建和六服务 Compose 健康验收均已完成。系统演示视频已公开，新版真实业务截图已更新。评测器已保存 24 条案例、148 条工具调用及 148 条参数检查原始记录，所有指标均来自实际运行。公开作者名为陈逸林。
 
 ## 项目目标
 
@@ -15,13 +15,20 @@ FinAgent 是一个基于 Spring Boot 与 LangGraph 的企业费用报销合规�
 
 ## 界面预览
 
-以下页面来自本地真实 JWT 会话、Java API、MySQL 业务数据和 Python Agent checkpoint，不是静态设计稿。
+以下截图于 2026-07-26 从本地真实 JWT 会话、Java API、MySQL 业务数据和 Python Agent checkpoint 中重新截取，不是静态设计稿。展示数据全部来自合成费用文件。
 
 ![FinAgent 审核工作台](docs/assets/screenshots/01-dashboard.png)
 
-| Agent 真实工具轨迹 | 版本化审核报告 |
+| Agent 真实工具轨迹 | 全屏人工复核工作台 |
 | --- | --- |
-| [查看截图](docs/assets/screenshots/02-agent-trace.png) | [查看截图](docs/assets/screenshots/03-audit-report.png) |
+| ![Agent 真实工具轨迹](docs/assets/screenshots/02-agent-trace.png) | ![全屏人工复核工作台](docs/assets/screenshots/03-human-review.png) |
+
+![版本化审核报告](docs/assets/screenshots/04-audit-report.png)
+
+## 演示视频
+
+- [观看 FinAgent 系统演示视频（哔哩哔哩）](https://www.bilibili.com/video/BV1cv3E6HEa6/)
+- 数据边界：视频只使用本地合成费用数据，不包含真实企业文件、个人财务信息、密码或密钥。
 
 ## 技术栈
 
@@ -108,7 +115,7 @@ finagent/
 docker compose up --build
 ```
 
-MySQL、Redis 和 RabbitMQ 容器已完成健康检查。2026-07-21 的应用镜像构建因本机访问 Docker Hub 时发生 TLS 握手超时而未完成；Java、Python 和前端已改用宿主机进程连接独立容器基础设施，完成等价的真实异步链路冒烟测试。详细证据见 Phase 6C 开发记录，网络恢复后仍需补做全容器验收。
+2026-07-26 已重新执行 `docker compose up -d --build`：Java、Python、Vue 三个应用镜像全部构建成功，MySQL、Redis、RabbitMQ、Java、Python 和前端六个服务全部为 healthy。前端入口、前端到 Java 代理、Java Actuator/OpenAPI、Python 健康接口/OpenAPI 共六个入口均返回 HTTP 200。完整高风险异步业务 smoke 仍可使用下方脚本和本地管理员密码重复执行；2026-07-21/22 已保存的真实异步链路证据继续保留在仓库中。
 
 首次创建本地管理员时，在未提交的 `.env` 中显式配置：
 
@@ -171,7 +178,7 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe --cov=app
 ```
 
-2026-07-22 当前实际全量结果：Java `68 tests` 全部通过；Python `40 tests` 全部通过且 Ruff 通过；前端 Vitest `9 tests` 通过，`vue-tsc` 与 Vite 生产构建成功。此前覆盖率运行结果为应用代码 `89%`，本阶段没有重新生成覆盖率数字，因此不把旧覆盖率冒充为当前结果。真实 MySQL/RabbitMQ 合规预审联调已完成：8 个工具全部成功，检出 9 个预设异常单元格并引用 3 条组织制度，9 条人工 finding 结论成功传入 checkpoint，任务到达 `COMPLETED/REPORT_GENERATED`。应用镜像构建仍未重新完成，因此不记为构建成功。
+2026-07-26 当前实际全量结果：Java `68 tests` 全部通过；Python `40 tests` 全部通过且 Ruff 通过；前端 Vitest `11 tests` 全部通过，`vue-tsc` 与 Vite 生产构建成功。此前覆盖率运行结果为应用代码 `89%`，本阶段没有重新生成覆盖率数字，因此不把旧覆盖率冒充为当前结果。真实 MySQL/RabbitMQ 合规预审联调已完成：8 个工具全部成功，检出 9 个预设异常单元格并引用 3 条组织制度，9 条人工 finding 结论成功传入 checkpoint，任务到达 `COMPLETED/REPORT_GENERATED`。三个应用镜像已完成构建，六个 Compose 服务均通过健康检查。
 
 Phase 6C 的独立部署验收使用单独 Compose 项目、端口和数据卷启动 MySQL 8.4、Redis 7.4 与 RabbitMQ 4，三项健康检查均为 healthy。前端入口、前端到 Java 代理、Java Actuator、Java OpenAPI、Python 健康接口和 Python OpenAPI 共 6 项检查均返回 HTTP 200。高风险合成文件通过 Outbox、RabbitMQ 和 LangGraph 到达 `WAITING_FOR_HUMAN`，批准后恢复至 `COMPLETED/REPORT_GENERATED`；7 个 Flyway 迁移成功，Outbox 4 条消息全部发布，Inbox 4 条消息完成去重落库，最终两条业务队列积压均为 0。结构化原始证据见 [`data/deployment/phase6c-host-smoke.json`](data/deployment/phase6c-host-smoke.json)。这次结果使用宿主机应用进程，不等同于完整应用镜像已验收。
 
@@ -189,7 +196,7 @@ cd agent-service
   --output-dir ..\outputs\evaluation\local-rerun
 ```
 
-前端 2026-07-22 的实际验证结果：Vitest `9 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `200.07 kB`（gzip `71.74 kB`）、CSS `64.33 kB`（gzip `12.73 kB`）。真实浏览器已验收 JWT 登录、制度中心、8 项合规设置、ADMIN 10 项权限、8 条工具轨迹、Excel 只读预览、9 个异常单元格高亮、Agent 风险/历史/制度说明和可打印报告，控制台无 warning/error。页面展示的数据来自本次真实运行，但不等同于生产环境指标。
+前端 2026-07-26 的实际验证结果：Vitest `11 passed`；`vue-tsc` 类型检查与 Vite 生产构建成功；生产包 JavaScript `202.46 kB`（gzip `72.30 kB`）、CSS `84.81 kB`（gzip `16.79 kB`）。新增回归测试覆盖报告尚未生成时保留复核上下文、逐项判定后自动前进和仅看未处理；浏览器完成 `1440 × 900` 与 `720 × 900` 登录页视觉检查，控制台无 warning/error。此前真实链路验收覆盖 JWT 登录、制度中心、8 项合规设置、ADMIN 10 项权限、8 条工具轨迹、Excel 只读预览、异常单元格高亮、Agent 风险/制度说明和可打印报告。页面展示的数据来自本地合成业务运行，不等同于生产环境指标。
 
 真实高风险联调可在服务启动后复现：
 
@@ -217,7 +224,7 @@ npm test
 npm run build
 ```
 
-前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹和逐项复核上下文都通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。制度中心支持首次建档和新增不可变版本；任务详情支持原始 Excel 只读预览、异常单元格高亮、Agent 风险/历史/制度说明、逐项人工结论以及打印或另存 PDF。展示材料已经整理完成；发布前按清单补齐全容器 smoke test、本人演示视频和 GitHub 页面复核。
+前端使用统一 HTTP 客户端访问 Java API，JWT 仅保存在浏览器 `sessionStorage`；HTTP 401 会清除会话并由路由守卫返回登录页。Agent 工具轨迹和逐项复核上下文都通过 Java 的组织权限校验门面查询 Python，避免浏览器直接接触内部 Agent 接口。制度中心支持首次建档和新增不可变版本；任务详情提供全屏双栏人工复核台，左侧独立滚动并高亮 Excel 原始行和单元格，右侧逐条展示异常原因与制度依据，判定后自动前进，底部固定总体意见和报告提交入口。最终报告支持打印或另存 PDF。演示视频及新版截图均已回填；推送后还需在 GitHub 页面复核 Mermaid、图片和相对链接的实际渲染效果。
 
 ## 开发原则
 
@@ -260,6 +267,7 @@ npm run build
 - [公开发布清单](docs/release/github-release-checklist.md)
 - [公开展示收尾开发记录](docs/development-log/2026-07-21-phase-6d-public-showcase.md)
 - [费用报销合规预审增强开发记录](docs/development-log/2026-07-22-phase-7-expense-compliance.md)
+- [人工复核工作台与视觉差异化开发记录](docs/development-log/2026-07-26-phase-7b-review-workbench.md)
 
 ## 使用许可
 

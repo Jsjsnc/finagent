@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole, ShieldCheck, Sparkles, UserRound } from '@lucide/vue'
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Sparkles, UserRound } from '@lucide/vue'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -39,13 +39,6 @@ const login = async () => {
         <span class="login-eyebrow"><Sparkles :size="15" /> AI-NATIVE FINANCIAL CONTROL</span>
         <h1>让每一次财务审核<br />都有迹可循。</h1>
         <p>由 Agent 执行数据审核，由制度与证据支撑判断，在关键风险处保留人的最终决定。</p>
-        <div class="login-capabilities">
-          <span><CheckCircle2 :size="16" />动态工具编排</span><span><CheckCircle2 :size="16" />全链路审计</span><span><CheckCircle2 :size="16" />高风险人工介入</span>
-        </div>
-      </div>
-      <div class="login-flow-card">
-        <div><span><ShieldCheck :size="18" /></span><div><small>当前工作流</small><strong>高风险审核 · 等待人工复核</strong></div></div>
-        <div class="login-flow-line"><i></i><i></i><i></i><i></i><i></i><i class="active"></i><i></i></div>
       </div>
       <p class="login-copyright">© 2026 FinAgent · Intelligent Audit Platform</p>
     </section>
@@ -62,7 +55,6 @@ const login = async () => {
           <p v-if="errorMessage" class="login-error" role="alert">{{ errorMessage }}</p>
           <button class="login-submit" :class="{ loading: authStore.state.loading }" type="submit" :disabled="authStore.state.loading"><span>{{ authStore.state.loading ? '正在验证身份…' : '安全登录' }}</span><ArrowRight v-if="!authStore.state.loading" :size="18" /></button>
         </form>
-        <div class="demo-account"><ShieldCheck :size="17" /><p><strong>本地演示环境</strong>用户名默认为 admin，密码请使用未提交的本地环境配置。</p></div>
         <p class="login-security">受 JWT、RBAC 与组织级数据隔离保护</p>
       </div>
     </section>

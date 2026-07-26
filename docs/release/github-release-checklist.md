@@ -3,10 +3,15 @@
 ## 必须完成
 
 - [x] `LICENSE` 公开作者名已确认为“陈逸林”。
-- [ ] 在 Docker Hub 网络正常时运行完整 `docker compose up -d --build` 和部署 smoke test。
-- [ ] 本人按视频脚本录制 6–7 分钟演示，上传后把 URL 加到 README。
+- [x] 2026-07-26 运行完整 `docker compose up -d --build`，三个应用镜像构建成功，六个服务全部 healthy。
+- [x] 2026-07-26 验证前端、代理、Java Actuator/OpenAPI、Python 健康接口/OpenAPI 六个入口均为 HTTP 200。
+- [ ] 使用本地管理员密码再运行一次容器内完整高风险业务 smoke test 并保存结果。
+- [x] 本人完成系统演示视频录制。
+- [x] 上传公开视频并把规范 URL 加到 README。
+- [x] 重新截取 2026-07-26 新版审核工作台、Agent 轨迹、全屏人工复核台和审核报告。
 - [ ] 使用 GitHub 页面再次确认 Mermaid、截图和相对链接正常渲染。
-- [x] 2026-07-22 执行最终 secret scan，确认没有提交 `.env`、私钥、云访问密钥或模型 API key。
+- [x] 2026-07-26 检查 34 份仓库 Markdown，本地相对链接均可解析。
+- [x] 2026-07-26 执行发布前 secret scan，确认没有跟踪 `.env`、私钥、云访问密钥、模型 API key 或视频文件。
 - [ ] 确认 `git status` 干净，提交记录按阶段可读。
 
 ## 仓库展示建议

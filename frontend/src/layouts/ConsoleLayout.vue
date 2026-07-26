@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   Bell,
-  Bot,
   ChevronDown,
   CircleHelp,
   Command,
@@ -107,16 +106,6 @@ onMounted(async () => {
           <span>系统设置</span>
         </RouterLink>
       </nav>
-
-      <div class="agent-status-card">
-        <div class="agent-status-card__head">
-          <span><Bot :size="18" /></span>
-          <i></i>
-        </div>
-        <strong>平台会话已验证</strong>
-        <p>JWT 身份与 RBAC 权限已载入</p>
-        <div><span>组织</span><b>#{{ authStore.user.value?.organizationId ?? '—' }}</b></div>
-      </div>
 
       <button class="sidebar-user sidebar-user--button" @click="logout">
         <span class="avatar">{{ authStore.user.value?.displayName?.slice(0, 1) ?? 'U' }}</span>

@@ -17,7 +17,6 @@ import {
   FileSpreadsheet,
   FileText,
   Fingerprint,
-  History,
   Info,
   LoaderCircle,
   MessageSquareText,
@@ -55,6 +54,7 @@ const reviewComment = ref('')
 const reviewDecisions = ref<Record<string, 'CONFIRMED' | 'FALSE_POSITIVE'>>({})
 const selectedFindingId = ref<string | null>(null)
 const anomalyRowsOnly = ref(true)
+const undecidedOnly = ref(false)
 const reviewSubmitted = ref(false)
 const resumePolling = ref(false)
 const loading = ref(true)
@@ -145,6 +145,23 @@ const previewRows = computed(() => {
     : rows
 })
 const selectedFinding = computed(() => reviewFindings.value.find((item) => item.findingId === selectedFindingId.value) || reviewFindings.value[0] || null)
+const filteredFindings = computed(() => (
+  undecidedOnly.value
+    ? reviewFindings.value.filter((item) => !item.findingId || !reviewDecisions.value[item.findingId])
+    : reviewFindings.value
+))
+const decidedCount = computed(() => reviewFindings.value.filter((item) => item.findingId && reviewDecisions.value[item.findingId]).length)
+const selectedFindingIndex = computed(() => reviewFindings.value.findIndex((item) => item.findingId === selectedFinding.value?.findingId))
+const filteredFindingIndex = computed(() => filteredFindings.value.findIndex((item) => item.findingId === selectedFinding.value?.findingId))
+const selectedRowNumbers = computed(() => new Set(
+  selectedFinding.value
+    ? (selectedFinding.value.relatedRows.length
+        ? selectedFinding.value.relatedRows
+        : selectedFinding.value.rowNumber
+          ? [selectedFinding.value.rowNumber]
+          : [])
+    : [],
+))
 const allFindingsDecided = computed(() => reviewFindings.value.length > 0 && reviewFindings.value.every((item) => item.findingId && reviewDecisions.value[item.findingId]))
 const visibleAnomalyCount = computed(() => (
   report.value?.anomalyCount ?? (reviewFindings.value.length || null)
@@ -183,7 +200,6 @@ async function loadExecutionDetails() {
   } catch (error) {
     if (!ignoreOptional(error)) throw error
     report.value = null
-    reviewContext.value = null
   }
 }
 
@@ -247,15 +263,70 @@ async function submitReview() {
   }
 }
 
-function openReview() {
-  activeTab.value = 'review'
+async function openReview() {
+  if (reviewContext.value) {
+    activeTab.value = 'review'
+    return
+  }
+
+  actionLoading.value = true
+  errorMessage.value = ''
+  try {
+    reviewContext.value = await executionApi.reviewContext(taskId.value)
+    selectedFindingId.value = reviewContext.value.findings[0]?.findingId || null
+    activeTab.value = 'review'
+  } catch (error) {
+    errorMessage.value = error instanceof ApiClientError
+      ? error.message
+      : '原始数据与人工复核上下文加载失败'
+  } finally {
+    actionLoading.value = false
+  }
 }
 
 function selectFinding(item: AgentFindingDto) {
   selectedFindingId.value = item.findingId
-  if (item.rowNumber) {
-    window.setTimeout(() => document.getElementById(`expense-row-${item.rowNumber}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0)
+  const sourceRow = item.rowNumber || item.relatedRows[0]
+  if (sourceRow) {
+    window.setTimeout(() => document.getElementById(`expense-row-${sourceRow}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0)
   }
+}
+
+function selectPreviousFinding() {
+  if (!filteredFindings.value.length) return
+  const index = filteredFindingIndex.value
+  selectFinding(filteredFindings.value[index > 0 ? index - 1 : 0])
+}
+
+function selectNextFinding() {
+  if (!filteredFindings.value.length) return
+  const index = filteredFindingIndex.value
+  selectFinding(filteredFindings.value[index >= 0 && index < filteredFindings.value.length - 1 ? index + 1 : filteredFindings.value.length - 1])
+}
+
+function setUndecidedOnly(value: boolean) {
+  undecidedOnly.value = value
+  if (value && selectedFinding.value?.findingId && reviewDecisions.value[selectedFinding.value.findingId]) {
+    const firstPending = reviewFindings.value.find((item) => !item.findingId || !reviewDecisions.value[item.findingId])
+    if (firstPending) selectFinding(firstPending)
+  }
+}
+
+function decideCurrent(decision: 'CONFIRMED' | 'FALSE_POSITIVE') {
+  const current = selectedFinding.value
+  if (!current?.findingId) return
+  const currentIndex = reviewFindings.value.findIndex((item) => item.findingId === current.findingId)
+  reviewDecisions.value[current.findingId] = decision
+
+  const nextPending = [
+    ...reviewFindings.value.slice(currentIndex + 1),
+    ...reviewFindings.value.slice(0, currentIndex),
+  ].find((item) => !item.findingId || !reviewDecisions.value[item.findingId])
+  if (nextPending) selectFinding(nextPending)
+}
+
+function closeReview() {
+  activeTab.value = 'trajectory'
 }
 
 function cellFlagged(rowNumber: number, field: string) {
@@ -316,7 +387,7 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
       <div class="task-hero__actions">
         <button class="button button--secondary" @click="downloadSource"><Download :size="17" />下载源文件</button>
         <button v-if="canStart" class="button button--primary" :disabled="actionLoading" @click="startAgent"><Play :size="17" />启动智能审核</button>
-        <button v-else-if="canReview && !reviewSubmitted" class="button button--primary button--review" @click="openReview"><UserRoundCheck :size="17" />查看原始数据并复核</button>
+        <button v-else-if="canReview && !reviewSubmitted" class="button button--primary button--review" :disabled="actionLoading" @click="openReview"><LoaderCircle v-if="actionLoading" class="spin" :size="17" /><UserRoundCheck v-else :size="17" />{{ actionLoading ? '正在载入复核数据…' : '查看原始数据并复核' }}</button>
         <button v-else-if="reviewSubmitted" class="button button--success" disabled><Check :size="17" />已提交复核</button>
       </div>
     </header>
@@ -353,30 +424,180 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
       <button :class="{ active: activeTab === 'report' }" @click="activeTab = 'report'"><FileText :size="17" />审核报告</button>
     </nav>
 
-    <section v-if="activeTab === 'review' && reviewContext" class="human-review-workspace">
-      <article class="panel source-data-panel">
-        <div class="panel__header"><div><p class="panel-kicker">IMMUTABLE SOURCE DATA</p><h3>{{ reviewContext.parsed?.sheetName || '原始报销数据' }}</h3></div><div class="source-table-actions"><button :class="{ active: anomalyRowsOnly }" @click="anomalyRowsOnly = true">仅看异常行</button><button :class="{ active: !anomalyRowsOnly }" @click="anomalyRowsOnly = false">全部数据</button><button @click="downloadSource"><Download :size="14" />下载原文件</button></div></div>
-        <div class="source-integrity-bar"><Fingerprint :size="15" /><span>{{ reviewContext.fileName }}</span><code>{{ reviewContext.fileSha256.slice(0, 20) }}…</code><strong>只读预览</strong></div>
-        <div v-if="reviewContext.parsed" class="expense-sheet-wrap"><table class="expense-sheet"><thead><tr><th>原始行</th><th v-for="column in previewColumns" :key="column.key">{{ column.label }}<small>{{ column.key }}</small></th></tr></thead><tbody><tr v-for="row in previewRows" :id="`expense-row-${row.sourceRow}`" :key="row.sourceRow" :class="{ 'expense-row--flagged': anomalyRowNumbers.has(row.sourceRow), 'expense-row--selected': selectedFinding?.rowNumber === row.sourceRow }"><th>{{ row.sourceRow }}</th><td v-for="column in previewColumns" :key="column.key" :class="{ 'expense-cell--flagged': cellFlagged(row.sourceRow, column.key) }">{{ row.values[column.key] ?? '—' }}</td></tr></tbody></table></div>
-        <div v-else class="content-state">当前等待原因是字段结构问题，仍可下载不可变源文件核对。</div>
-      </article>
+    <section v-if="activeTab === 'review' && reviewContext" class="human-review-workspace" aria-label="人工复核工作台">
+      <header class="review-workbench-header">
+        <div class="review-workbench-title">
+          <span class="review-workbench-title__icon"><FileSpreadsheet :size="20" /></span>
+          <div>
+            <p>HUMAN REVIEW DESK</p>
+            <h2>费用合规人工复核</h2>
+            <small>{{ reviewContext.fileName }} · {{ reviewContext.parsed?.sheetName || '原始报销数据' }}</small>
+          </div>
+        </div>
+        <div class="review-workbench-progress">
+          <div><span>复核进度</span><strong>{{ decidedCount }} / {{ reviewFindings.length }}</strong></div>
+          <i><b :style="{ width: `${reviewFindings.length ? decidedCount / reviewFindings.length * 100 : 0}%` }"></b></i>
+        </div>
+        <div class="review-workbench-actions">
+          <button
+            class="review-mode-toggle"
+            :class="{ active: undecidedOnly }"
+            :aria-pressed="undecidedOnly"
+            @click="setUndecidedOnly(!undecidedOnly)"
+          >
+            仅看未处理
+            <span>{{ reviewFindings.length - decidedCount }}</span>
+          </button>
+          <button class="review-download-button" @click="downloadSource"><Download :size="16" />下载原文件</button>
+          <button class="review-close-button" aria-label="退出复核工作台" @click="closeReview"><X :size="20" /></button>
+        </div>
+      </header>
 
-      <aside class="review-decision-panel">
-        <article class="panel agent-decision-card">
-          <div class="panel__header"><div><p class="panel-kicker">AGENT DECISION</p><h3>合规预审说明</h3></div><RiskBadge :level="execution?.riskLevel || task.risk" /></div>
-          <section><h4>Agent 识别到的风险</h4><div class="review-finding-list"><button v-for="item in reviewFindings" :key="item.findingId || item.message" :class="{ active: selectedFinding?.findingId === item.findingId }" @click="selectFinding(item)"><span>{{ item.cellReference || `第${item.rowNumber}行` }}</span><strong>{{ item.message }}</strong><small>原值：{{ item.value ?? '空' }} · 要求：{{ item.expectedValue ?? '按制度核验' }}</small></button></div></section>
-          <section><h4>哪些历史数据影响了判断</h4><div v-if="reviewContext.history?.records.length" class="decision-evidence-list"><p v-for="item in reviewContext.history.records" :key="item.taskId"><History :size="14" /><span>任务 {{ item.taskId }} · {{ item.taskName }}</span><strong>{{ item.riskLevel || '未知风险' }} / {{ item.anomalyCount }}项异常</strong></p></div><p v-else class="decision-empty">没有发现影响本次判断的历史审核记录。</p></section>
-          <section><h4>引用了哪条财务制度</h4><div v-if="reviewContext.policy?.citations.length" class="decision-policy-list"><article v-for="item in reviewContext.policy.citations" :key="item.citationId"><span>{{ item.policyTitle }}</span><strong>{{ item.sectionTitle }}</strong><p>{{ item.excerpt }}</p><code>{{ item.citationId }}</code></article></div><p v-else class="decision-empty">当前没有匹配的已发布制度条款，请在制度中心补充。</p></section>
+      <div class="review-workbench-body">
+        <article class="source-data-panel">
+          <div class="review-pane-header">
+            <div>
+              <span>不可变源数据</span>
+              <strong>{{ reviewContext.parsed?.sheetName || '原始报销数据' }}</strong>
+            </div>
+            <div class="source-table-actions">
+              <button :class="{ active: anomalyRowsOnly }" @click="anomalyRowsOnly = true">仅看异常行</button>
+              <button :class="{ active: !anomalyRowsOnly }" @click="anomalyRowsOnly = false">全部数据</button>
+            </div>
+          </div>
+          <div class="source-integrity-bar">
+            <Fingerprint :size="15" />
+            <span>{{ reviewContext.fileName }}</span>
+            <code>SHA-256 {{ reviewContext.fileSha256.slice(0, 16) }}…</code>
+            <strong>只读预览</strong>
+          </div>
+          <div v-if="reviewContext.parsed" class="expense-sheet-wrap">
+            <table class="expense-sheet">
+              <thead>
+                <tr>
+                  <th>原始行</th>
+                  <th v-for="column in previewColumns" :key="column.key">{{ column.label }}<small>{{ column.key }}</small></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="row in previewRows"
+                  :id="`expense-row-${row.sourceRow}`"
+                  :key="row.sourceRow"
+                  :class="{
+                    'expense-row--flagged': anomalyRowNumbers.has(row.sourceRow),
+                    'expense-row--selected': selectedRowNumbers.has(row.sourceRow),
+                  }"
+                >
+                  <th>{{ row.sourceRow }}</th>
+                  <td
+                    v-for="column in previewColumns"
+                    :key="column.key"
+                    :class="{
+                      'expense-cell--flagged': cellFlagged(row.sourceRow, column.key),
+                      'expense-cell--selected': selectedFinding?.field === column.key && selectedRowNumbers.has(row.sourceRow),
+                    }"
+                  >
+                    {{ row.values[column.key] ?? '—' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="content-state">当前等待原因是字段结构问题，仍可下载不可变源文件核对。</div>
         </article>
 
-        <article v-if="canCompleteComplianceReview" class="panel finding-review-card">
-          <div class="panel__header"><div><p class="panel-kicker">HUMAN VERDICT</p><h3>逐项人工判定</h3></div><span>{{ Object.keys(reviewDecisions).length }}/{{ reviewFindings.length }}</span></div>
-          <div class="finding-verdict-list"><article v-for="(item, index) in reviewFindings" :key="item.findingId || index"><div><span>#{{ index + 1 }} · {{ item.cellReference }}</span><strong>{{ item.code }}</strong></div><div><button :class="{ active: item.findingId && reviewDecisions[item.findingId] === 'CONFIRMED' }" @click="item.findingId && (reviewDecisions[item.findingId] = 'CONFIRMED')"><Check :size="14" />确认异常</button><button :class="{ active: item.findingId && reviewDecisions[item.findingId] === 'FALSE_POSITIVE' }" @click="item.findingId && (reviewDecisions[item.findingId] = 'FALSE_POSITIVE')"><X :size="14" />标记误报</button></div></article></div>
-          <label class="review-comment"><span>总体复核意见 <b>必填</b></span><textarea v-model="reviewComment" rows="4" placeholder="说明核验结果及建议在原报销系统中的后续处理…"></textarea><small>{{ reviewComment.length }} / 1000</small></label>
-          <button class="button button--primary button--full" :disabled="!reviewComment.trim() || !allFindingsDecided || actionLoading" @click="submitReview"><LoaderCircle v-if="actionLoading" class="spin" :size="16" /><UserRoundCheck v-else :size="16" />完成复核并生成报告</button>
-          <p class="review-scope-note">本操作确认合规预审结论，不代表完成报销审批、付款或会计入账。</p>
-        </article>
-      </aside>
+        <aside class="review-inspector">
+          <div v-if="selectedFinding" class="review-inspector__scroll">
+            <article class="current-finding-card">
+              <div class="current-finding-card__top">
+                <div>
+                  <span>当前异常</span>
+                  <strong>#{{ selectedFindingIndex + 1 }} / {{ reviewFindings.length }}</strong>
+                </div>
+                <RiskBadge :level="execution?.riskLevel || task.risk" />
+              </div>
+              <div class="current-finding-code">
+                <span>{{ selectedFinding.code }}</span>
+                <b>{{ selectedFinding.cellReference || `第 ${selectedFinding.rowNumber || '—'} 行` }}</b>
+              </div>
+              <h3>{{ selectedFinding.message }}</h3>
+              <p v-if="reviewContext.explanation?.summary" class="current-finding-explanation">{{ reviewContext.explanation.summary }}</p>
+
+              <dl class="finding-value-grid">
+                <div><dt>原始值</dt><dd>{{ selectedFinding.value ?? '空值' }}</dd></div>
+                <div><dt>合规要求</dt><dd>{{ selectedFinding.expectedValue ?? '按已发布制度核验' }}</dd></div>
+                <div><dt>定位字段</dt><dd>{{ selectedFinding.field || '字段结构' }}</dd></div>
+                <div><dt>涉及原始行</dt><dd>{{ selectedFinding.relatedRows.length ? selectedFinding.relatedRows.join('、') : selectedFinding.rowNumber || '—' }}</dd></div>
+              </dl>
+
+              <div v-if="canCompleteComplianceReview" class="current-finding-actions">
+                <button
+                  class="verdict-button verdict-button--confirm"
+                  :class="{ active: selectedFinding.findingId && reviewDecisions[selectedFinding.findingId] === 'CONFIRMED' }"
+                  @click="decideCurrent('CONFIRMED')"
+                >
+                  <Check :size="18" />
+                  <span><strong>确认异常</strong><small>纳入最终合规预审结论</small></span>
+                </button>
+                <button
+                  class="verdict-button verdict-button--false"
+                  :class="{ active: selectedFinding.findingId && reviewDecisions[selectedFinding.findingId] === 'FALSE_POSITIVE' }"
+                  @click="decideCurrent('FALSE_POSITIVE')"
+                >
+                  <X :size="18" />
+                  <span><strong>标记误报</strong><small>保留人工判定与操作记录</small></span>
+                </button>
+              </div>
+            </article>
+
+            <section class="review-policy-section">
+              <div class="review-policy-section__title">
+                <div><span>POLICY BASIS</span><h3>引用的财务制度</h3></div>
+                <small>{{ reviewContext.policy?.citations.length || 0 }} 条依据</small>
+              </div>
+              <div v-if="reviewContext.policy?.citations.length" class="decision-policy-list">
+                <article v-for="item in reviewContext.policy.citations" :key="item.citationId">
+                  <span>{{ item.policyTitle }}</span>
+                  <strong>{{ item.sectionTitle }}</strong>
+                  <p>{{ item.excerpt }}</p>
+                  <code>{{ item.citationId }}</code>
+                </article>
+              </div>
+              <p v-else class="decision-empty">当前没有匹配的已发布制度条款，请在制度中心补充。</p>
+            </section>
+          </div>
+          <div v-else class="review-inspector-empty">
+            <CheckCircle2 :size="28" />
+            <h3>没有待复核异常</h3>
+            <p>当前任务未返回可供人工判定的异常项。</p>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="review-workbench-footer">
+        <div class="review-navigation">
+          <button :disabled="filteredFindingIndex <= 0" @click="selectPreviousFinding"><ArrowLeft :size="16" />上一项</button>
+          <span v-if="filteredFindings.length">
+            {{ undecidedOnly ? `未处理 ${Math.max(filteredFindingIndex, 0) + 1} / ${filteredFindings.length}` : `第 ${selectedFindingIndex + 1} / ${reviewFindings.length} 项` }}
+          </span>
+          <span v-else>全部异常已判定</span>
+          <button :disabled="filteredFindingIndex < 0 || filteredFindingIndex >= filteredFindings.length - 1" @click="selectNextFinding">下一项<ArrowRight :size="16" /></button>
+        </div>
+        <label v-if="canCompleteComplianceReview" class="review-footer-comment">
+          <span>总体复核意见 <b>必填</b></span>
+          <textarea v-model="reviewComment" rows="2" maxlength="1000" placeholder="说明核验结论及在原报销系统中的后续处理建议…"></textarea>
+          <small>{{ reviewComment.length }} / 1000</small>
+        </label>
+        <div v-if="canCompleteComplianceReview" class="review-submit-area">
+          <button class="button button--primary" :disabled="!reviewComment.trim() || !allFindingsDecided || actionLoading" @click="submitReview">
+            <LoaderCircle v-if="actionLoading" class="spin" :size="17" />
+            <UserRoundCheck v-else :size="17" />
+            完成复核并生成报告
+          </button>
+          <small>不代表完成报销审批、付款或入账</small>
+        </div>
+      </footer>
     </section>
 
     <section v-else-if="activeTab === 'trajectory'" class="detail-content-grid">
@@ -410,9 +631,9 @@ onBeforeUnmount(() => { if (pollTimer) window.clearTimeout(pollTimer) })
         <article v-if="isReviewRequired" class="panel attention-card">
           <div class="attention-card__icon"><ShieldAlert :size="22" /></div>
           <div><p class="panel-kicker">DECISION REQUIRED</p><h3>费用异常人工复核</h3></div>
-          <p>Agent 已完成预审并发现合规异常。复核人员需要查看原始行、历史数据和制度依据后逐项判定。</p>
+          <p>Agent 已完成预审并发现合规异常。复核人员需要核对原始行、异常原因和制度依据后逐项判定。</p>
           <div class="review-reason"><span>等待原因</span><strong>{{ execution?.waitReason || '业务状态要求人工复核' }}</strong><strong>任务版本 {{ detail?.task.version }}</strong></div>
-          <button v-if="canReview" class="button button--primary button--full" @click="openReview">查看原始数据并复核 <ArrowRight :size="17" /></button>
+          <button v-if="canReview" class="button button--primary button--full" :disabled="actionLoading" @click="openReview"><LoaderCircle v-if="actionLoading" class="spin" :size="17" />{{ actionLoading ? '正在载入复核数据…' : '查看原始数据并复核' }}<ArrowRight v-if="!actionLoading" :size="17" /></button>
           <p v-else class="permission-note">当前账号缺少 audit:review 权限</p>
         </article>
 
